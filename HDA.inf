@@ -11,7 +11,7 @@ Signature="$CHICAGO$"
 Class=MEDIA
 ClassGUID={4d36e96c-e325-11ce-bfc1-08002be10318}
 provider=%MFG%
-DriverVer=11/11/2026,5.00.2195.26
+DriverVer=11/30/2026,5.00.2195.27
 
 [SourceDisksNames]
 222=%DiskDescription%,,,
@@ -46,9 +46,6 @@ AddService=,0x2
 %Creative.DeviceDesc%=HDA_Creative, PCI\VEN_1102&DEV_0005
 ;; Sound Blaster X-Fi Xtreme Audio (CA0110)
 %Creative.DeviceDesc%=HDA_Creative, PCI\VEN_1102&DEV_0009
-;; Creative Generic Class Match
-%Creative.GenericDesc%=HDA_Creative, , PCI\VEN_1102&CC_0403
-%SBAWE_Virtual_Mpu.DeviceDesc%=STUB_DEVICE, , VIRTUAL\SBAWE-MPUEmulation
 
 ;;============================================================================
 ;; Intel
@@ -127,8 +124,6 @@ AddService=,0x2
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_0C0C
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_0D0C
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_160C
-;; Intel Generic Class Match
-%Intel.GenericDesc%=HDA_Intel, , PCI\VEN_8086&CC_0403
 
 ;;============================================================================
 ;; AMD / ATI
@@ -151,9 +146,6 @@ AddService=,0x2
 %AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1002&DEV_1308
 %AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1002&DEV_157A
 %AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1002&DEV_15B3
-;; AMD / ATI Generic Class Match
-%AMD.GenericDesc%=HDA_AMD, , PCI\VEN_1002&CC_0403
-%AMD.GenericDesc%=HDA_AMD, , PCI\VEN_1022&CC_0403
 
 ;;============================================================================
 ;; NVIDIA
@@ -190,8 +182,6 @@ AddService=,0x2
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0D95
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0D96
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0D97
-;; NVIDIA Generic Class Match
-%NVIDIA.GenericDesc%=HDA_NVIDIA, , PCI\VEN_10DE&CC_0403
 
 ;;============================================================================
 ;; VIA
@@ -199,8 +189,6 @@ AddService=,0x2
 [VIA]
 ;; VT8237A / VT8251 / CX700 / VX700 / VT1708
 %VIA.DeviceDesc%=HDA_VIA, PCI\VEN_1106&DEV_3288
-;; VIA Generic Class Match
-%VIA.GenericDesc%=HDA_VIA, , PCI\VEN_1106&CC_0403
 
 ;;============================================================================
 ;; VMware
@@ -214,7 +202,6 @@ AddService=,0x2
 ;;============================================================================
 [ULi]
 %ULi.DeviceDesc%=HDA_ULi, PCI\VEN_10B9&DEV_5461
-%ULi.GenericDesc%=HDA_ULi, , PCI\VEN_10B9&CC_0403
 
 ;;============================================================================
 ;; Generic / Fallback
@@ -665,27 +652,22 @@ MfgULi="ULi Electronics"
 MfgGeneric="Sirius Cybernetics"
 
 Creative.DeviceDesc="Creative Sound Blaster HD Audio"
-Creative.GenericDesc="Creative Sound Blaster HD Audio (Generic)"
 Creative.Wave.szPname="Creative Sound Blaster HD Audio"
 Creative.Topology.szPname="Creative Sound Blaster HD Audio"
 
 Intel.DeviceDesc="Intel HD Audio Controller"
-Intel.GenericDesc="Intel HD Audio (Generic)"
 Intel.Wave.szPname="Intel HD Audio"
 Intel.Topology.szPname="Intel HD Audio"
 
-AMD.DeviceDesc="AMD High Definition Audio Controller"
-AMD.GenericDesc="AMD HD Audio (Generic)"
+AMD.DeviceDesc="AMD HD Audio Controller"
 AMD.Wave.szPname="AMD HD Audio"
 AMD.Topology.szPname="AMD HD Audio"
 
-NVIDIA.DeviceDesc="NVIDIA High Definition Audio"
-NVIDIA.GenericDesc="NVIDIA HD Audio (Generic)"
+NVIDIA.DeviceDesc="NVIDIA HD Audio"
 NVIDIA.Wave.szPname="NVIDIA HD Audio"
 NVIDIA.Topology.szPname="NVIDIA HD Audio"
 
-VIA.DeviceDesc="VIA High Definition Audio Controller"
-VIA.GenericDesc="VIA HD Audio (Generic)"
+VIA.DeviceDesc="VIA HD Audio Controller"
 VIA.Wave.szPname="VIA HD Audio"
 VIA.Topology.szPname="VIA HD Audio"
 
@@ -694,7 +676,6 @@ VMware.Wave.szPname="VMware HD Audio"
 VMware.Topology.szPname="VMware HD Audio"
 
 ULi.DeviceDesc="ULi HD Audio Controller"
-ULi.GenericDesc="ULi HD Audio (Generic)"
 ULi.Wave.szPname="ULi HD Audio"
 ULi.Topology.szPname="ULi HD Audio"
 

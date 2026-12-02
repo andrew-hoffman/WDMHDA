@@ -8,7 +8,7 @@ The driver may load on Windows 98 First Edition but this is not supported due to
 
 As Windows 2000/XP already has official HD Audio support through the KB888111 HDA Bus driver update, these versions of Windows will be supported but are not the intended primary target of this project.
 
-Current status of this driver: known to function well in VMware, VirtualBox, Intel, Nvidia, AMD & VIA chipset HD Audio controllers with Realtek and VIA codecs; IDT, Analog Devices, and Cirrus Logic codecs are not well supported yet. Further testing is needed to improve support on all real hardware. 
+Current status of this driver: known to function well in VMware, VirtualBox, Intel, Nvidia, AMD & VIA chipset HD Audio controllers with Realtek, VIA, IDT, and Analog Devices codecs. Cirrus Logic and Display Audio devices are not well supported yet.
 
 This driver is dependent on the BIOS Pin Configuration defaults for selecting a sensible combination of outputs and there are no overrides yet for buggy BIOSes. You may experience failure to load, complete silence, garbled or glitchy audio, possibly horrible screeching and popping noises or static.
 

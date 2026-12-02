@@ -1,6 +1,7 @@
 # WDMHDA 0.27 2026-12-02
-- Fixed many codec compatibility issues. IDT and Analog Devices codecs are more likely to work now
-- Fix enabling of SPDIF audio
+- Fixed many codec compatibility issues
+- Unmutes input amplifiers for IDT and Analog Devices codecs so these should actually play audio now
+- Fix enabling of SPDIF digital audio
 - More than one output path of a given type is supported. If you have 5.1 surround sound audio then all jacks will output in stereo for now
 - Mute line-out when plugging in headphones if the device does not have speakers. Do not mute digital outputs
 - Preliminary support for HDMI audio (requires support from graphics driver to enable it)

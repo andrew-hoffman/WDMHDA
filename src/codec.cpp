@@ -784,6 +784,14 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 		ApplyEeeInit(); 
 	}
 	
+    if (SupportsPcSpeaker()) {
+        // Never open microphone monitoring when enabling the analog beep bus.
+        for (ULONG beepInput = 0; beepInput < 4; ++beepInput)
+            hda_send_verb(0x0b, 0x300, 0x7080 | (beepInput << 8));
+        hda_send_verb(0x1d, 0x707, 0x20);
+        SetPcSpeaker(12, 12, TRUE, TRUE); // muted until saved mixer settings apply
+    }
+
     // hda_check_headphone_connection_change() always runs at least once.
     hda_check_headphone_connection_change();
 
@@ -1789,3 +1797,16 @@ STDMETHODIMP_(void) HDA_Codec::shutdown(BOOLEAN down)
 	InShutdown = down;	
 }
 
+
+// ALC292 M4800: PCBEEP pin 1d -> mixer 0b input 4 -> mixers 0c/0d input 1.
+// SET_AMP uses input bit 14, left/right bits 13/12 and index bits 11:8.
+void HDA_Codec::SetPcSpeaker(UCHAR left, UCHAR right, BOOLEAN muteLeft, BOOLEAN muteRight)
+{
+    if (InShutdown || !SupportsPcSpeaker()) return;
+    if (left > 23) left = 23;   // cap at 0 dB; hardware permits positive boost
+    if (right > 23) right = 23;
+    hda_send_verb(0x0b, 0x300, 0x6400 | left | (muteLeft ? 0x80 : 0));
+    hda_send_verb(0x0b, 0x300, 0x5400 | right | (muteRight ? 0x80 : 0));
+    hda_send_verb(0x0c, 0x300, 0x7100);
+    hda_send_verb(0x0d, 0x300, 0x7100);
+}

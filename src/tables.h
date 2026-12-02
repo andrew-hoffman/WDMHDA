@@ -203,7 +203,13 @@ MiniportPins[] =
             NULL,                                       // Name
             0                                           // Reserved
         }
-    }
+    },
+    // PC_SPEAKER_SOURCE
+    { 0,0,0, NULL,
+      { 0,NULL,0,NULL,SIZEOF_ARRAY(PinDataRangePointersBridge),PinDataRangePointersBridge,
+        KSPIN_DATAFLOW_IN,KSPIN_COMMUNICATION_NONE,
+        &KSNODETYPE_ANALOG_CONNECTOR,&KSAUDFNAME_PC_SPEAKER,0 } }
+
 };
 
 enum
@@ -214,7 +220,8 @@ enum
     LINEIN_SOURCE,
     MIC_SOURCE,
     LINEOUT_DEST,
-    WAVEIN_DEST
+    WAVEIN_DEST,
+    PC_SPEAKER_SOURCE
 };
 
 /*****************************************************************************
@@ -379,6 +386,16 @@ DEFINE_PCAUTOMATION_TABLE_PROP(AutomationSupermix,PropertiesSupermix);
  *****************************************************************************
  * List of node identifiers.
  */
+static PCPROPERTY_ITEM PropertiesPcSpeaker[] = {
+    { &KSPROPSETID_Audio, KSPROPERTY_AUDIO_VOLUMELEVEL,
+      KSPROPERTY_TYPE_GET | KSPROPERTY_TYPE_SET | KSPROPERTY_TYPE_BASICSUPPORT, PropertyHandler_PcSpeaker },
+    { &KSPROPSETID_Audio, KSPROPERTY_AUDIO_MUTE,
+      KSPROPERTY_TYPE_GET | KSPROPERTY_TYPE_SET | KSPROPERTY_TYPE_BASICSUPPORT, PropertyHandler_PcSpeaker },
+    { &KSPROPSETID_Audio, KSPROPERTY_AUDIO_CPU_RESOURCES,
+      KSPROPERTY_TYPE_GET | KSPROPERTY_TYPE_BASICSUPPORT, PropertyHandler_CpuResources }
+};
+DEFINE_PCAUTOMATION_TABLE_PROP(AutomationPcSpeaker,PropertiesPcSpeaker);
+
 static
 PCNODE_DESCRIPTOR TopologyNodes[] =
 {
@@ -548,7 +565,10 @@ PCNODE_DESCRIPTOR TopologyNodes[] =
         &AutomationVolume,      // AutomationTable
         &KSNODETYPE_VOLUME,     // Type
         &KSAUDFNAME_WAVE_IN_VOLUME // Name
-    }
+    },
+    { 0, &AutomationPcSpeaker, &KSNODETYPE_VOLUME, &KSAUDFNAME_PC_SPEAKER_VOLUME },
+    { 0, &AutomationPcSpeaker, &KSNODETYPE_MUTE, &KSAUDFNAME_PC_SPEAKER_MUTE }
+
 };
 
 /*****************************************************************************
@@ -635,7 +655,9 @@ enum
     LINEOUT_TREBLE,
     LINEOUT_GAIN,
     WAVEIN_MIX,
-    WAVEIN_GAIN
+    WAVEIN_GAIN,
+    PC_SPEAKER_VOLUME,
+    PC_SPEAKER_MUTE
 };
 
 /*****************************************************************************
@@ -705,7 +727,11 @@ PCCONNECTION_DESCRIPTOR MiniportConnections[] =
     {   LINEOUT_GAIN,           0,                PCFILTER_NODE,          LINEOUT_DEST  },
 
     {   WAVEIN_MIX,             0,                WAVEIN_GAIN,            1             },
-    {   WAVEIN_GAIN,            0,                PCFILTER_NODE,          WAVEIN_DEST   }
+    {   WAVEIN_GAIN,            0,                PCFILTER_NODE,          WAVEIN_DEST   },
+    { PCFILTER_NODE, PC_SPEAKER_SOURCE, PC_SPEAKER_VOLUME, 1 },
+    { PC_SPEAKER_VOLUME, 0, PC_SPEAKER_MUTE, 1 },
+    { PC_SPEAKER_MUTE, 0, LINEOUT_MIX, 6 }
+
 };
 
 /*****************************************************************************

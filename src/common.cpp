@@ -333,6 +333,9 @@ public:
     (
         IN      BYTE    Index
     );
+    STDMETHODIMP_(BOOLEAN) SupportsPcSpeaker();
+    void ApplyPcSpeakerMix();
+
     STDMETHODIMP_(void) MixerReset
     (   void
     );
@@ -437,6 +440,8 @@ MIXERSETTING DefaultMixerSettings[] =
     { L"LeftLineInVol",   DSP_MIX_LINEVOLIDX_L,       0xD8 },
     { L"RightLineInVol",  DSP_MIX_LINEVOLIDX_R,       0xD8 },
     { L"MicVol",          DSP_MIX_MICVOLIDX,          0xD8 },
+    { L"PcSpeakerGain",   DSP_MIX_PCSPEAKER_GAIN,     12 },
+    { L"PcSpeakerMute",   DSP_MIX_PCSPEAKER_MUTE,     0 },
     { L"PcSpkrVol",       DSP_MIX_SPKRVOLIDX,         0x00 },
     { L"OutputMixer",     DSP_MIX_OUTMIXIDX,          0x1E },
     { L"LeftInputMixer",  DSP_MIX_ADCMIXIDX_L,        0x55 },
@@ -2029,6 +2034,11 @@ MixerRegWrite
 	//DOUT (DBG_PRINT, ("[CAdapterCommon::MixerRegWrite]"));
 	//DOUT (DBG_PRINT, ("trying to write %d to %d", Value, index));
 
+    if (index >= DSP_MIX_MAXREGS) return;
+    if (index == DSP_MIX_PCSPEAKER_GAIN && Value > 23) Value = 23;
+    if (index == DSP_MIX_PCSPEAKER_MUTE) Value = Value ? 1 : 0;
+    MixerSettings[index] = Value;
+
     // only hit the hardware if we're in an acceptable power state
     if( m_PowerState <= PowerDeviceD1 ) {
 		if (index == 0 || index == 1) { //left or right channel respectively
@@ -2037,6 +2047,9 @@ MixerRegWrite
 			//and mute in the LSB
 			hda_set_volume(Value & 0xF8, index + 1, Value & 1);
 		}
+        if (index == DSP_MIX_PCSPEAKER_GAIN || index == DSP_MIX_PCSPEAKER_MUTE ||
+            index == DSP_MIX_MASTERVOLIDX_L || index == DSP_MIX_MASTERVOLIDX_R)
+            ApplyPcSpeakerMix();
 #if (DBG)
 		if ((index == 20) && (debug_kludge == 1)){
 			//Terrible Kludge to reset the codec
@@ -2094,7 +2107,12 @@ MixerReset
 {
 
 	DOUT (DBG_PRINT, ("[CAdapterCommon::MixerReset]"));
+    // Seed all cache entries before restoration can trigger hardware updates.
+    RtlZeroMemory(MixerSettings, sizeof(MixerSettings));
+    for (ULONG i = 0; i < SIZEOF_ARRAY(DefaultMixerSettings); ++i)
+        MixerSettings[DefaultMixerSettings[i].RegisterIndex] = DefaultMixerSettings[i].RegisterSetting;
     RestoreMixerSettingsFromRegistry();
+    ApplyPcSpeakerMix();
 }
 
 /*****************************************************************************
@@ -2430,8 +2448,9 @@ PowerChangeState
 					InitHDAController();
 				}
 
+				m_PowerState = PowerDeviceD0;
 				// restore mixer settings
-				for(i = 0; i < DSP_MIX_MAXREGS - 1; i++)
+				for(i = 0; i < DSP_MIX_MAXREGS; i++)
                 {
                     if( i != DSP_MIX_MICVOLIDX )
                     {
@@ -3293,3 +3312,25 @@ STDMETHODIMP_(VOID) CAdapterCommon::StopJackPolling()
 
 
 
+
+STDMETHODIMP_(BOOLEAN) CAdapterCommon::SupportsPcSpeaker()
+{
+    for (int i = 0; i < codecCount; ++i)
+        if (pCodecs[i] && pCodecs[i]->SupportsPcSpeaker()) return TRUE;
+    return FALSE;
+}
+
+void CAdapterCommon::ApplyPcSpeakerMix()
+{
+    UCHAR gain[2]; BOOLEAN mute[2];
+    for (int ch = 0; ch < 2; ++ch) {
+        BYTE master = MixerSettings[DSP_MIX_MASTERVOLIDX_L + ch];
+        // Master is -62..0 dB in 2 dB steps; beep is 1.5 dB per step.
+        LONG steps = (LONG)MixerSettings[DSP_MIX_PCSPEAKER_GAIN] -
+                     ((31 - (master >> 3)) * 4 + 1) / 3;
+        gain[ch] = (UCHAR)(steps < 0 ? 0 : (steps > 23 ? 23 : steps));
+        mute[ch] = MixerSettings[DSP_MIX_PCSPEAKER_MUTE] || (master & 1) || !(master >> 3);
+    }
+    for (int i = 0; i < codecCount; ++i)
+        if (pCodecs[i]) pCodecs[i]->SetPcSpeaker(gain[0], gain[1], mute[0], mute[1]);
+}

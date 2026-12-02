@@ -68,7 +68,10 @@
 #define DSP_MIX_BASSIDX_R       0x17
 
 #define DSP_MIX_BASEIDX         0x30
-#define DSP_MIX_MAXREGS         (DSP_MIX_BASSIDX_R + 1)
+// Dedicated PC-speaker controls; do not reinterpret the old unused SB slot.
+#define DSP_MIX_PCSPEAKER_GAIN  0x18
+#define DSP_MIX_PCSPEAKER_MUTE  0x19
+#define DSP_MIX_MAXREGS         (DSP_MIX_PCSPEAKER_MUTE + 1)
 
 #define DSP_MIX_IRQCONFIG       0x80
 #define DSP_MIX_DMACONFIG       0x81
@@ -295,6 +298,8 @@ DECLARE_INTERFACE_(IAdapterCommon,IUnknown)
     (   THIS_
         IN      BYTE    Index
     )   PURE;
+
+    STDMETHOD_(BOOLEAN,SupportsPcSpeaker)(THIS) PURE;
 
     STDMETHOD_(void,MixerReset)
     (   THIS

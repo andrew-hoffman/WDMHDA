@@ -215,6 +215,7 @@ HDA_Codec::HDA_Codec(BOOLEAN spdif, BOOLEAN altOut, UCHAR address, ULONG pci_sid
 	  codec_quirks(0),
 	  codec_ven(0),
 	  codec_dev(0),
+	  revision_id(0),
 	  isRealtek(FALSE),
 	  InShutdown(FALSE),
       selected_output_mode(HDA_OUTPUT_MODE_NONE),
@@ -274,9 +275,11 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::InitializeCodec()
 		isRealtek = TRUE;
 	}
 
+	revision_id = hda_send_verb(0, 0xF00, 0x02);
+
 	//log basic codec info
-	DbgPrint( "\nCodec #%d VID:0x%04X PID:0x%04X\n", 
-	codec_address, codec_ven, codec_dev);
+	DbgPrint( "\nCodec #%d VID:0x%04X PID:0x%04X REV:0x%08X\n", 
+	codec_address, codec_ven, codec_dev, revision_id);
 
 	//Realtek ALC280 needs a longer delay after reset
 	//otherwise any read but the codec ID gives an error.
@@ -372,7 +375,8 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 			ULONG gmask_post = hda_send_verb(afg_node_number, 0xF16, 0);
 			ULONG gdir_post  = hda_send_verb(afg_node_number, 0xF17, 0);
 			ULONG gdata_post = hda_send_verb(afg_node_number, 0xF15, 0);
-			DOUT(DBG_SYSINFO, ("Configured AFG GPIO mask=%08lX dir=%08lX data=%08lX", gmask_post, gdir_post, gdata_post));
+			DOUT(DBG_SYSINFO, ("Configured AFG GPIO mask=%08lX dir=%08lX data=%08lX", 
+				gmask_post, gdir_post, gdata_post));
 		}
 	}
 
@@ -854,8 +858,27 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_output_pin ( ULONG pin_node_nu
 	
 	//if Digital output type (bit 9)
 	if (caps & 0x200){
+
 		//set DIGEN
 		hda_send_verb(pin_node_number, 0x70D, 0x01);
+		
+		// AMD HDMI audio codec revision 3 or newer
+		if (codec_id == 0x1002AA01 && (((revision_id & 0xFF00) >> 8) >= 3) ){
+			//quirk: setup remappable codec for stereo
+			hda_send_verb(pin_node_number, 0x772, 0x00); //clear downmix
+			hda_send_verb(pin_node_number, 0x789, 0x01); //single channel mode
+			hda_send_verb(pin_node_number, 0x777, 0x01); //slot 0 -> channel 0
+			hda_send_verb(pin_node_number, 0x785, 0x11); //slot 1 -> stream ch 1
+
+			hda_send_verb(pin_node_number, 0x778, 0x00); //slots 2-7 off
+			hda_send_verb(pin_node_number, 0x779, 0x00);
+			hda_send_verb(pin_node_number, 0x77A, 0x00);
+			hda_send_verb(pin_node_number, 0x786, 0x00);
+			hda_send_verb(pin_node_number, 0x787, 0x00);
+			hda_send_verb(pin_node_number, 0x788, 0x00);
+
+			hda_send_verb(pin_node_number, 0x771, 0x00); //CEA channel allocation for FL/FR
+		}
 	} else { 
 		//enable EAPD for analog nodes. 
 		//do not enable L-R swap, the channel order is correct
@@ -940,9 +963,16 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_output(ULONG output_node_num
 	if (chanCount > 2){
 		hda_send_verb(output_node_number, 0x72d, 0x01);
 	}
+
 	//if Digital converter (bit 9), enable DIGEN
 	if (caps & 0x200) {
 		hda_send_verb(output_node_number, 0x70D, 0x01);
+		
+		// AMD HDMI audio codec revision 3 or newer
+		if (codec_id == 0x1002AA01 && (((revision_id & 0xFF00) >> 8) >= 3) ){
+			//set output converter ramp rate
+			hda_send_verb(output_node_number, 0x770, 0xB4);
+		}
 	}
 
 	if (isRealtek){
@@ -951,7 +981,6 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_output(ULONG output_node_num
 		//connect Audio Output to appropriate stream, channel 0
 		hda_send_verb(output_node_number, 0x706, (HDA_OUTPUT_STREAM_TAG << 4) | 0x0);
 	}
-
 
 	//set maximum volume for Audio Output if it has an output amp
 	ULONG audio_output_amp_capabilities = hda_send_verb(output_node_number, 0xF00, 0x12);

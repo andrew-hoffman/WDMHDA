@@ -34,17 +34,16 @@ To allow playback of Redbook CD Audio, Digital CD Audio must be enabled:
 
 ## Current Limitations
 
-- Only supports up to 16-bit stereo audio at 48khz sample rate (formats up to 96khz 32-bit can be enabled by Registry keys but 9x doesn't make the best choices about resampling)
+- Only supports up to 16-bit stereo audio at 48khz sample rate by default. Formats up to 96khz 32-bit can be enabled by setting Registry keys for Windows 2000 and up. This is because 9x doesn't make the best choices about resampling.
 - Playback only. Recording from line or mic in is not supported yet
 - Single audio stream, no hardware mixing
 - No EAX or other positional sound API support. EAX 2.0 can be done in software by DirectSound
 - Audio latency is ~40 ms at best. This is a kernel limit
 - Volume control is only implemented for the main mix output
 - Jack retasking is not supported. All jacks will be set as outputs if they can be. Only Front outputs are currently enabled, Rear and Surround will be silent. Connecting to a headphone output will mute the speaker outputs but line-outs will not be affected.
+- HDMI audio requires support from the display driver to enable the transmission of audio packets. This is only supported for a few cards in Velocity9x > 1.2.0.
 - Analog CD audio is not mixed into the audio output. Digital Audio Extraction is supported. Enable this as described above.
-- DOS Sound Blaster emulation is normally provided by Microsoft's WDM emulator `SBEMUL.SYS` which only supports 8-bit stereo digital sound and General MIDI but does not emulate OPL. You can use @sdz_mods 's VOPL3 to add OPL emulation.
-DOSBox can also be used to run games with OPL emulation.
-There is a patched version of SBEMUL available from SweetLow which will support 16-bit digital sound (high DMA the same as low DMA).
+- DOS Sound Blaster emulation is normally provided by Microsoft's WDM emulator `SBEMUL.SYS` which only supports 8-bit stereo digital sound and General MIDI but does not emulate OPL. You can use @sdz_mods 's VOPL3 to add OPL emulation for DOS. DOSBox can also be used to run games with OPL emulation. There is a patched version of SBEMUL available from SweetLow which will support 16-bit digital sound (high DMA the same as low DMA).
 - I cannot guarantee compatibility with all real hardware. This driver may freeze, crash, fail to start or output horrible noises. 
 
 Source Code from [Microsoft's driver samples](https://github.com/microsoftarchive/msdn-code-gallery-microsoft/tree/master/Official%20Windows%20Driver%20Kit%20Sample/Windows%20Driver%20Kit%20(WDK)%208.1%20Samples/%5BC%2B%2B%5D-windows-driver-kit-81-cpp/WDK%208.1%20C%2B%2B%20Samples/AC97%20Driver%20Sample/C%2B%2B)

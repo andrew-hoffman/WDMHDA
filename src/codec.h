@@ -221,8 +221,10 @@ private:
     ULONG codec_id;                     // Codec vendor ID and device ID
 	ULONG codec_subsystem_id;           // Codec subsystem ID reported by the AFG
 	ULONG controller_subsystem_id;		// Controller subsys ID from PCI cfg space
+	ULONG revision_id;
 	ULONG codec_quirks;                 // Hardware-specific initialization flags
-
+	
+	//codec device IDs
 	USHORT codec_ven;
 	USHORT codec_dev;
 

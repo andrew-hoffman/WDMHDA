@@ -1,3 +1,14 @@
+# WDMHDA 0.27 2026-12-02
+- Fixed many codec compatibility issues. IDT and Analog Devices codecs are more likely to work now
+- Fix enabling of SPDIF audio
+- More than one output path of a given type is supported. If you have 5.1 surround sound audio then all jacks will output in stereo for now
+- Mute line-out when plugging in headphones if the device does not have speakers. Do not mute digital outputs
+- Preliminary support for HDMI audio (requires support from graphics driver to enable it)
+- Preliminary support for Creative X-Fi SB0770 and SB0772. ONLY these OEM X-Fi cards with a CA0112 UAA comaptible controller. 
+- Rebuild BDL if size or format changes after SetFormat. Fixes missing startup sound in Windows 2000
+- Include manufacturer name on audio device so you can tell multiple devices apart in the Multimedia control panel
+- Clean up debug log output
+
 # WDMHDA 0.26 2026-11-11
 - support multiple audio controllers on a single system
 - fix un-checked SSE2 instruction use (fixes DM&P EBox)

@@ -32,6 +32,8 @@ MIXERSETTING DefaultMixerSettings[] =
     { L"LeftLineInVol",   DSP_MIX_LINEVOLIDX_L,       0xD8 },
     { L"RightLineInVol",  DSP_MIX_LINEVOLIDX_R,       0xD8 },
     { L"MicVol",          DSP_MIX_MICVOLIDX,          0xD8 },
+    { L"PcSpeakerGain",   DSP_MIX_PCSPEAKER_GAIN,     128 },
+    { L"PcSpeakerMute",   DSP_MIX_PCSPEAKER_MUTE,     0 },
     { L"PcSpkrVol",       DSP_MIX_SPKRVOLIDX,         0x00 },
     { L"OutputMixer",     DSP_MIX_OUTMIXIDX,          0x1E },
     { L"LeftInputMixer",  DSP_MIX_ADCMIXIDX_L,        0x55 },
@@ -1475,6 +1477,10 @@ CAdapterCommon::MixerRegWrite
 	//DOUT (DBG_PRINT, ("[CAdapterCommon::MixerRegWrite]"));
 	//DOUT (DBG_PRINT, ("trying to write %d to %d", Value, index));
 
+    if (index >= DSP_MIX_MAXREGS) return;
+    if (index == DSP_MIX_PCSPEAKER_MUTE) Value = Value ? 1 : 0;
+    MixerSettings[index] = Value;
+
     // only hit the hardware if we're in an acceptable power state
     if( m_PowerState <= PowerDeviceD1 ) {
         switch(index) {
@@ -1510,8 +1516,8 @@ CAdapterCommon::MixerRegWrite
 
         case DSP_MIX_INGAINIDX_L:
         case DSP_MIX_INGAINIDX_R:
-            // Master record gain (InGain: 2 bits 0..3 scaled to 0..255)
-            hda_set_gain(TRUE, 0, (Value & 0x03) * 85, (index - DSP_MIX_INGAINIDX_L) + 1, FALSE);
+            // Master record gain (InGain: 2 bits 0..3; 0 is minimum unmuted gain, not mute)
+            hda_set_gain(TRUE, 0, ((Value & 0x03) + 1) * 63, (index - DSP_MIX_INGAINIDX_L) + 1, FALSE);
             break;
 
         case DSP_MIX_OUTGAINIDX_L:
@@ -1544,6 +1550,10 @@ CAdapterCommon::MixerRegWrite
         default:
             break;
         }
+        if (index == DSP_MIX_PCSPEAKER_GAIN || index == DSP_MIX_PCSPEAKER_MUTE ||
+            index == DSP_MIX_MASTERVOLIDX_L || index == DSP_MIX_MASTERVOLIDX_R) {
+            ApplyPcSpeakerMix();
+        }
 #if (DBG)
 		if ((index == 20) && (debug_kludge == 1)){
 			//Terrible Kludge to reset the codec
@@ -1557,12 +1567,6 @@ CAdapterCommon::MixerRegWrite
     }
 
 	debug_kludge = index;
-
-
-    if(index < DSP_MIX_MAXREGS)
-    {
-        MixerSettings[index] = Value;
-    }
 }
 
 /*****************************************************************************
@@ -1597,7 +1601,12 @@ CAdapterCommon::MixerReset (void)
 {
 
 	DOUT (DBG_PRINT, ("[CAdapterCommon::MixerReset]"));
+    // Seed all cache entries before restoration can trigger hardware updates.
+    RtlZeroMemory(MixerSettings, sizeof(MixerSettings));
+    for (ULONG i = 0; i < SIZEOF_ARRAY(DefaultMixerSettings); ++i)
+        MixerSettings[DefaultMixerSettings[i].RegisterIndex] = DefaultMixerSettings[i].RegisterSetting;
     RestoreMixerSettingsFromRegistry();
+    ApplyPcSpeakerMix();
 }
 
 /*****************************************************************************
@@ -1932,8 +1941,9 @@ CAdapterCommon::PowerChangeState
 					InitHDAController();
 				}
 
+				m_PowerState = PowerDeviceD0;
 				// restore mixer settings
-				for(i = 0; i < DSP_MIX_MAXREGS - 1; i++)
+				for(i = 0; i < DSP_MIX_MAXREGS; i++)
                 {
                     if( i != DSP_MIX_MICVOLIDX )
                     {
@@ -2706,6 +2716,27 @@ STDMETHODIMP_(void) CAdapterCommon::StopAllStreamPolling(void)
 		KeCancelTimer(&StreamPollTimer);
 		KeRemoveQueueDpc(&StreamPollDpc);
 	}
+}
+
+STDMETHODIMP_(BOOLEAN) CAdapterCommon::SupportsPcSpeaker()
+{
+    for (int i = 0; i < codecCount; ++i)
+        if (pCodecs[i] && pCodecs[i]->SupportsPcSpeaker()) return TRUE;
+    return FALSE;
+}
+
+void CAdapterCommon::ApplyPcSpeakerMix()
+{
+    UCHAR gain[2];
+    BOOLEAN mute[2];
+    for (int ch = 0; ch < 2; ++ch) {
+        BYTE master = MixerSettings[DSP_MIX_MASTERVOLIDX_L + ch];
+        gain[ch] = (UCHAR)(((ULONG)MixerSettings[DSP_MIX_PCSPEAKER_GAIN] * (master >> 3) + 15) / 31);
+        mute[ch] = (BOOLEAN)(MixerSettings[DSP_MIX_PCSPEAKER_MUTE] || (master & 1) || !(master >> 3));
+    }
+    for (int i = 0; i < codecCount; ++i) {
+        if (pCodecs[i]) pCodecs[i]->SetPcSpeaker(gain[0], gain[1], mute[0], mute[1]);
+    }
 }
 
 

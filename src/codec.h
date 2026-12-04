@@ -53,6 +53,7 @@ typedef ULONG (*HDA_SEND_VERB_FUNC)(IAdapterCommon* adapter, ULONG codec, ULONG 
 
 #define MAX_INPUT_PATHS  4
 #define MAX_INPUT_HOPS   6
+#define MAX_BEEP_MIXERS  8
 
 typedef enum _HDA_OUTPUT_MODE {
     HDA_OUTPUT_MODE_NONE = 0,
@@ -307,6 +308,12 @@ private:
     ULONG analog_mixer_node_number;
     ULONG analog_cd_mixer_index;
     ULONG active_input_source;
+
+    ULONG beep_node;
+    ULONG beep_amp_node;
+    ULONG beep_amp_index;
+    ULONG beep_amp_caps;
+    BOOLEAN beep_amp_is_output;
 	
 	LONG HpPollingEnabled;
     LONG InShutdown;
@@ -319,9 +326,15 @@ private:
 	BOOLEAN IsDockLineoutPresent();
     void SetOutAmpLR(ULONG nid, BOOLEAN mute, UCHAR gain);
     void ApplyEeeInit();
+    ULONG get_amp_caps(ULONG nid, BOOLEAN is_output);
+    void init_input_source_node(ULONG nid, BOOLEAN is_mic, BOOLEAN set_format);
+    void configure_input_hop(ULONG hop_nid, ULONG hop_conn, BOOLEAN is_mixer, BOOLEAN unmute_input, PULONG p_in_amp_caps);
+    void DiscoverPcSpeakerPath(ULONG afg_node_number, ULONG beep_pin_fallback);
 
 
 public:
+    BOOLEAN SupportsPcSpeaker() { return (BOOLEAN)(beep_amp_node != 0 && beep_amp_caps != 0); }
+    void SetPcSpeaker(UCHAR left, UCHAR right, BOOLEAN muteLeft, BOOLEAN muteRight);
     explicit HDA_Codec(BOOLEAN useSpdif, BOOLEAN useAltOut, UCHAR num, ULONG pci_sid, IAdapterCommon* adapter);
     ~HDA_Codec();
 

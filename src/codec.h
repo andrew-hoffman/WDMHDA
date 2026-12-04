@@ -75,17 +75,21 @@ typedef struct _HDA_OUTPUT_LIST {
     HDA_NODE_PATH paths[MAX_OUTPUT_PATHS];
 } HDA_OUTPUT_LIST;
 
-// Input path - records one pin->[mixer/selector->]ADC signal chain.
+// Input path - records one ADC->[mixer/selector->]pin signal chain.
 typedef struct
 {
     ULONG path_type;                    // HDA_PIN_MIC_IN, HDA_PIN_LINE_IN, etc.
     ULONG pin_node_number;              // Input pin complex NID
-    ULONG connection_index;             // Index selected on the ADC/mixer connection list
+    ULONG adc_conn_index;               // Index on ADC's connection list
+    ULONG selector_node_number;         // Intermediate mixer/selector NID (0 if direct ADC->pin)
+    BOOLEAN selector_is_mixer;          // TRUE if selector_node_number is a mixer
+    ULONG connection_index;             // Index on selector/mixer (or ADC if direct)
     ULONG audio_input_node_number;      // ADC (audio-input converter) NID
     ULONG audio_input_node_sample_capabilities;
     ULONG audio_input_node_stream_format_capabilities;
     ULONG input_amp_node_number;        // Node used for record level
     ULONG input_amp_node_capabilities;
+    ULONG input_amp_conn_index;         // Connection index on input_amp_node_number
 } HDA_INPUT_PATH, *PHDA_INPUT_PATH;
 
 typedef struct _HDA_INPUT_LIST {
@@ -318,10 +322,9 @@ public:
 	STDMETHODIMP_(void) hda_initialize_audio_mixer(ULONG audio_mixer_node_number, HDA_NODE_PATH& path);
 	STDMETHODIMP_(void) hda_initialize_audio_selector(ULONG audio_selector_node_number, HDA_NODE_PATH& path);
 
-	STDMETHODIMP_(NTSTATUS) hda_initialize_input_pin(ULONG pin_node_number, HDA_INPUT_PATH& path);
-	STDMETHODIMP_(void) hda_initialize_audio_input_node(ULONG adc_node_number, HDA_INPUT_PATH& path);
-	STDMETHODIMP_(void) hda_initialize_mixer_for_input(ULONG mixer_nid, ULONG source_index, HDA_INPUT_PATH& path, ULONG depth);
-	STDMETHODIMP_(void) hda_initialize_selector_for_input(ULONG sel_nid, ULONG source_index, HDA_INPUT_PATH& path, ULONG depth);
+	STDMETHODIMP_(NTSTATUS) hda_initialize_input_pin(ULONG pin_node_number, const ULONG* adc_nodes, ULONG adc_count, HDA_INPUT_PATH& path);
+	STDMETHODIMP_(BOOLEAN) hda_find_input_path_from_adc(ULONG adc_nid, ULONG target_pin_nid, HDA_INPUT_PATH& path);
+	STDMETHODIMP_(void) hda_initialize_audio_input_node(ULONG adc_nid, HDA_INPUT_PATH& path);
 
 	STDMETHODIMP_(BOOLEAN) hda_is_headphone_connected(void);
 	STDMETHODIMP_(void) hda_check_headphone_connection_change(void);

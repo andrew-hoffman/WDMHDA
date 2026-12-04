@@ -424,6 +424,9 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 	ULONG pin_mic_in_node_number = 0;
 	ULONG pin_line_in_node_number = 0;
 	ULONG pin_cd_in_node_number = 0;
+	ULONG adc_nodes[MAX_INPUT_PATHS * 4];
+	ULONG adc_count = 0;
+	RtlZeroMemory(adc_nodes, sizeof(adc_nodes));
 
 	RtlZeroMemory(pin_speaker_nodes, sizeof(pin_speaker_nodes));
 	RtlZeroMemory(pin_headphone_nodes, sizeof(pin_headphone_nodes));
@@ -478,6 +481,9 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 			//where to connect the input converters?
 			//disable every audio input (for now) by connecting it to stream 0
 			hda_send_verb(node, 0x706, 0x00);
+			if (adc_count < (MAX_INPUT_PATHS * 4)) {
+				adc_nodes[adc_count++] = node;
+			}
 		}
 		else if(type_of_node == HDA_WIDGET_AUDIO_MIXER) {
 			DbgPrint( ("Audio Mixer"));
@@ -811,7 +817,7 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 	if (pin_mic_in_node_number != 0) {
 		DbgPrint("\nMic In input ");
 		RtlZeroMemory(&in_path, sizeof(HDA_INPUT_PATH));
-		if (NT_SUCCESS(hda_initialize_input_pin(pin_mic_in_node_number, in_path))) {
+		if (NT_SUCCESS(hda_initialize_input_pin(pin_mic_in_node_number, adc_nodes, adc_count, in_path))) {
 			if (in_paths.count < MAX_INPUT_PATHS) {
 				in_paths.paths[in_paths.count++] = in_path;
 			}
@@ -821,7 +827,7 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 	if (pin_line_in_node_number != 0) {
 		DbgPrint("\nLine In input ");
 		RtlZeroMemory(&in_path, sizeof(HDA_INPUT_PATH));
-		if (NT_SUCCESS(hda_initialize_input_pin(pin_line_in_node_number, in_path))) {
+		if (NT_SUCCESS(hda_initialize_input_pin(pin_line_in_node_number, adc_nodes, adc_count, in_path))) {
 			if (in_paths.count < MAX_INPUT_PATHS) {
 				in_paths.paths[in_paths.count++] = in_path;
 			}
@@ -831,7 +837,7 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 	if (pin_cd_in_node_number != 0) {
 		DbgPrint("\nCD In input ");
 		RtlZeroMemory(&in_path, sizeof(HDA_INPUT_PATH));
-		if (NT_SUCCESS(hda_initialize_input_pin(pin_cd_in_node_number, in_path))) {
+		if (NT_SUCCESS(hda_initialize_input_pin(pin_cd_in_node_number, adc_nodes, adc_count, in_path))) {
 			if (in_paths.count < MAX_INPUT_PATHS) {
 				in_paths.paths[in_paths.count++] = in_path;
 			}
@@ -1279,20 +1285,66 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_selector(ULONG audio_selecto
 }
 
 /*****************************************************************************
- * HDA_Codec::hda_initialize_input_pin
+ * HDA_Codec::hda_find_input_path_from_adc
  *****************************************************************************
- * Initialises an input pin complex and walks the connection list to reach
- * the Audio Input (ADC) converter, recording path information as it goes.
+ * Searches upstream from an ADC (connection lists point source-ward in HDA)
+ * to see if it can reach target_pin_nid directly or via a mixer/selector.
  */
-STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_input_pin(ULONG pin_nid, HDA_INPUT_PATH& path)
+STDMETHODIMP_(BOOLEAN) HDA_Codec::hda_find_input_path_from_adc(
+	ULONG adc_nid, ULONG target_pin_nid, HDA_INPUT_PATH& path)
 {
 	PAGED_CODE();
 
-	// Save pin type and node number
+	ULONG adc_conn_count = hda_send_verb(adc_nid, 0xF00, 0x0E) & 0x7F;
+	ULONG ci;
+
+	// 1. Direct ADC -> Pin
+	for (ci = 0; ci < adc_conn_count; ci++) {
+		if (hda_get_node_connection_entries(adc_nid, ci) == target_pin_nid) {
+			path.adc_conn_index = ci;
+			path.selector_node_number = 0;
+			path.selector_is_mixer = FALSE;
+			path.connection_index = ci;
+			return TRUE;
+		}
+	}
+
+	// 2. ADC -> Mixer/Selector -> Pin
+	for (ci = 0; ci < adc_conn_count; ci++) {
+		ULONG mid = hda_get_node_connection_entries(adc_nid, ci);
+		if (mid == 0) continue;
+		UCHAR mid_type = hda_get_node_type(mid);
+		if (mid_type != HDA_WIDGET_AUDIO_MIXER && mid_type != HDA_WIDGET_AUDIO_SELECTOR) {
+			continue;
+		}
+		ULONG mid_conn_count = hda_send_verb(mid, 0xF00, 0x0E) & 0x7F;
+		for (ULONG mci = 0; mci < mid_conn_count; mci++) {
+			if (hda_get_node_connection_entries(mid, mci) == target_pin_nid) {
+				path.adc_conn_index = ci;
+				path.selector_node_number = mid;
+				path.selector_is_mixer = (mid_type == HDA_WIDGET_AUDIO_MIXER) ? TRUE : FALSE;
+				path.connection_index = mci;
+				return TRUE;
+			}
+		}
+	}
+
+	return FALSE;
+}
+
+/*****************************************************************************
+ * HDA_Codec::hda_initialize_input_pin
+ *****************************************************************************
+ * Initialises an input pin complex and finds an ADC path that reaches it.
+ */
+STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_input_pin(
+	ULONG pin_nid, const ULONG* adc_nodes, ULONG adc_count, HDA_INPUT_PATH& path)
+{
+	PAGED_CODE();
+
 	ULONG pin_config = hda_send_verb(pin_nid, VERB_GET_CONFIG_DEFAULT, 0x00);
 	path.path_type       = (pin_config >> 20) & 0xF;
 	path.pin_node_number = pin_nid;
-	path.connection_index = 0;
 
 	DOUT(DBG_PRINT, ("[HDA_Codec::hda_initialize_input_pin] 0x%x", pin_nid));
 
@@ -1311,173 +1363,51 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_input_pin(ULONG pin_nid, HDA_I
 
 	hda_enable_pin_input(pin_nid, is_mic);
 
-	// Walk the first connection (pins source from their connection list entry 0 normally)
-	ULONG first_connected = hda_get_node_connection_entries(pin_nid, 0);
-	if (first_connected == 0) {
-		DOUT(DBG_PRINT, ("HDA INPUT ERROR: pin 0x%x has no connections", pin_nid));
+	// Search ADCs for a path reaching this input pin
+	ULONG matched_adc = 0;
+	for (ULONG a = 0; a < adc_count; a++) {
+		if (hda_find_input_path_from_adc(adc_nodes[a], pin_nid, path)) {
+			matched_adc = adc_nodes[a];
+			break;
+		}
+	}
+
+	if (matched_adc == 0) {
+		DOUT(DBG_PRINT, ("HDA INPUT ERROR: no ADC path found to pin 0x%x", pin_nid));
 		return STATUS_INVALID_DEVICE_REQUEST;
 	}
 
-	ULONG node_type = hda_get_node_type(first_connected);
+	DOUT(DBG_PRINT, ("Input path: ADC 0x%x (idx %d) -> mid 0x%x (idx %d) -> Pin 0x%x",
+		matched_adc, path.adc_conn_index, path.selector_node_number, path.connection_index, pin_nid));
 
-	if (node_type == HDA_WIDGET_AUDIO_INPUT) {
-		// Direct pin -> ADC path (common on simple codecs)
-		ULONG adc_conn_count = hda_send_verb(first_connected, 0xF00, 0x0E) & 0x7F;
-		for (ULONG ci = 0; ci < adc_conn_count; ci++) {
-			if (hda_get_node_connection_entries(first_connected, ci) == pin_nid) {
-				hda_send_verb(first_connected, VERB_SET_CONNECT_SEL, ci);
-				path.connection_index = ci;
-				break;
-			}
+	// Power on intermediate mixer/selector if present
+	if (path.selector_node_number != 0) {
+		hda_send_verb(path.selector_node_number, 0x705, 0x00);
+		hda_send_verb(path.selector_node_number, 0x708, 0x00);
+		if (!path.selector_is_mixer) {
+			hda_send_verb(path.selector_node_number, VERB_SET_CONNECT_SEL, path.connection_index);
 		}
-		hda_initialize_audio_input_node(first_connected, path);
-	} else if (node_type == HDA_WIDGET_AUDIO_MIXER) {
-		ULONG mixer_conn_count = hda_send_verb(first_connected, 0xF00, 0x0E) & 0x7F;
-		ULONG src_index = 0;
-		for (ULONG ci = 0; ci < mixer_conn_count; ci++) {
-			if (hda_get_node_connection_entries(first_connected, ci) == pin_nid) {
-				src_index = ci;
-				path.connection_index = ci;
-				break;
-			}
+		ULONG mid_caps = hda_send_verb(path.selector_node_number, 0xF00, 0x09);
+		ULONG mid_amp_caps = hda_send_verb(path.selector_node_number, 0xF00, 0x0D);
+		if (mid_amp_caps == 0 && (mid_caps & 0x02) != 0 && (mid_caps & 0x08) == 0) {
+			mid_amp_caps = afg_node_input_amp_capabilities;
 		}
-		hda_initialize_mixer_for_input(first_connected, src_index, path, 0);
-	} else if (node_type == HDA_WIDGET_AUDIO_SELECTOR) {
-		ULONG sel_conn_count = hda_send_verb(first_connected, 0xF00, 0x0E) & 0x7F;
-		ULONG src_index = 0;
-		for (ULONG ci = 0; ci < sel_conn_count; ci++) {
-			if (hda_get_node_connection_entries(first_connected, ci) == pin_nid) {
-				src_index = ci;
-				path.connection_index = ci;
-				break;
-			}
+		if (mid_amp_caps != 0) {
+			hda_set_node_gain(path.selector_node_number, HDA_INPUT_NODE, mid_amp_caps,
+				250, 3, FALSE, (UCHAR)path.connection_index);
+			path.input_amp_node_number       = path.selector_node_number;
+			path.input_amp_node_capabilities = mid_amp_caps;
+			path.input_amp_conn_index        = path.connection_index;
 		}
-		hda_initialize_selector_for_input(first_connected, src_index, path, 0);
-	} else {
-		DOUT(DBG_PRINT, ("HDA INPUT ERROR: pin 0x%x connects to unsupported node 0x%x type 0x%x",
-			pin_nid, first_connected, node_type));
-		return STATUS_INVALID_DEVICE_REQUEST;
 	}
+
+	hda_send_verb(matched_adc, VERB_SET_CONNECT_SEL, path.adc_conn_index);
+	hda_initialize_audio_input_node(matched_adc, path);
 
 	if (path.audio_input_node_number == 0) {
 		return STATUS_INVALID_DEVICE_REQUEST;
 	}
 	return STATUS_SUCCESS;
-}
-
-/*****************************************************************************
- * HDA_Codec::hda_initialize_mixer_for_input
- *****************************************************************************
- * Traverses a mixer node on the way from a pin to an ADC.
- * source_index = which of the mixer's connection list entries is our pin.
- */
-STDMETHODIMP_(void) HDA_Codec::hda_initialize_mixer_for_input(
-	ULONG mixer_nid, ULONG source_index, HDA_INPUT_PATH& path, ULONG depth)
-{
-	PAGED_CODE();
-	if (depth >= 10) {
-		DOUT(DBG_PRINT, ("HDA INPUT ERROR: mixer input path too long"));
-		return;
-	}
-	DOUT(DBG_PRINT, ("Input Mixer 0x%x (src idx %d)", mixer_nid, source_index));
-
-	// Power on
-	hda_send_verb(mixer_nid, 0x705, 0x00);
-	hda_send_verb(mixer_nid, 0x708, 0x00);
-
-	// Unmute the input amp at source_index
-	ULONG input_amp_caps = hda_send_verb(mixer_nid, 0xF00, 0x0D);
-	if (input_amp_caps == 0) {
-		ULONG mixer_caps = hda_send_verb(mixer_nid, 0xF00, 0x09);
-		if ((mixer_caps & 0x02) != 0 && (mixer_caps & 0x08) == 0) {
-			input_amp_caps = afg_node_input_amp_capabilities;
-		}
-	}
-	if (input_amp_caps != 0) {
-		hda_set_node_gain(mixer_nid, HDA_INPUT_NODE, input_amp_caps,
-			250, 3, FALSE, (UCHAR)source_index);
-		path.input_amp_node_number       = mixer_nid;
-		path.input_amp_node_capabilities = input_amp_caps;
-	}
-
-	// Continue walking to ADC via the mixer's first output connection
-	ULONG next_nid  = hda_get_node_connection_entries(mixer_nid, 0);
-	if (next_nid == 0) return;
-	ULONG next_type = hda_get_node_type(next_nid);
-
-	if (next_type == HDA_WIDGET_AUDIO_INPUT) {
-		ULONG adc_conn_count = hda_send_verb(next_nid, 0xF00, 0x0E) & 0x7F;
-		for (ULONG ci = 0; ci < adc_conn_count; ci++) {
-			if (hda_get_node_connection_entries(next_nid, ci) == mixer_nid) {
-				hda_send_verb(next_nid, VERB_SET_CONNECT_SEL, ci);
-				break;
-			}
-		}
-		hda_initialize_audio_input_node(next_nid, path);
-	} else if (next_type == HDA_WIDGET_AUDIO_MIXER) {
-		ULONG si2 = 0;
-		ULONG cnt2 = hda_send_verb(next_nid, 0xF00, 0x0E) & 0x7F;
-		for (ULONG ci = 0; ci < cnt2; ci++) {
-			if (hda_get_node_connection_entries(next_nid, ci) == mixer_nid) { si2 = ci; break; }
-		}
-		hda_initialize_mixer_for_input(next_nid, si2, path, depth + 1);
-	} else if (next_type == HDA_WIDGET_AUDIO_SELECTOR) {
-		ULONG si2 = 0;
-		ULONG cnt2 = hda_send_verb(next_nid, 0xF00, 0x0E) & 0x7F;
-		for (ULONG ci = 0; ci < cnt2; ci++) {
-			if (hda_get_node_connection_entries(next_nid, ci) == mixer_nid) { si2 = ci; break; }
-		}
-		hda_initialize_selector_for_input(next_nid, si2, path, depth + 1);
-	}
-}
-
-/*****************************************************************************
- * HDA_Codec::hda_initialize_selector_for_input
- *****************************************************************************
- * Traverses a selector node on the input path towards an ADC.
- */
-STDMETHODIMP_(void) HDA_Codec::hda_initialize_selector_for_input(
-	ULONG sel_nid, ULONG source_index, HDA_INPUT_PATH& path, ULONG depth)
-{
-	PAGED_CODE();
-	if (depth >= 10) {
-		DOUT(DBG_PRINT, ("HDA INPUT ERROR: selector input path too long"));
-		return;
-	}
-	DOUT(DBG_PRINT, ("Input Selector 0x%x (src idx %d)", sel_nid, source_index));
-
-	hda_send_verb(sel_nid, 0x705, 0x00);
-	hda_send_verb(sel_nid, 0x708, 0x00);
-	hda_send_verb(sel_nid, VERB_SET_CONNECT_SEL, source_index);
-
-	ULONG next_nid  = hda_get_node_connection_entries(sel_nid, source_index);
-	if (next_nid == 0) return;
-	ULONG next_type = hda_get_node_type(next_nid);
-
-	if (next_type == HDA_WIDGET_AUDIO_INPUT) {
-		ULONG adc_conn_count = hda_send_verb(next_nid, 0xF00, 0x0E) & 0x7F;
-		for (ULONG ci = 0; ci < adc_conn_count; ci++) {
-			if (hda_get_node_connection_entries(next_nid, ci) == sel_nid) {
-				hda_send_verb(next_nid, VERB_SET_CONNECT_SEL, ci);
-				break;
-			}
-		}
-		hda_initialize_audio_input_node(next_nid, path);
-	} else if (next_type == HDA_WIDGET_AUDIO_MIXER) {
-		ULONG si2 = 0;
-		ULONG cnt2 = hda_send_verb(next_nid, 0xF00, 0x0E) & 0x7F;
-		for (ULONG ci = 0; ci < cnt2; ci++) {
-			if (hda_get_node_connection_entries(next_nid, ci) == sel_nid) { si2 = ci; break; }
-		}
-		hda_initialize_mixer_for_input(next_nid, si2, path, depth + 1);
-	} else if (next_type == HDA_WIDGET_AUDIO_SELECTOR) {
-		ULONG si2 = 0;
-		ULONG cnt2 = hda_send_verb(next_nid, 0xF00, 0x0E) & 0x7F;
-		for (ULONG ci = 0; ci < cnt2; ci++) {
-			if (hda_get_node_connection_entries(next_nid, ci) == sel_nid) { si2 = ci; break; }
-		}
-		hda_initialize_selector_for_input(next_nid, si2, path, depth + 1);
-	}
 }
 
 /*****************************************************************************
@@ -1522,9 +1452,10 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_input_node(ULONG adc_nid, HD
 	}
 	if (input_amp_caps != 0 && path.input_amp_node_number == 0) {
 		hda_set_node_gain(adc_nid, HDA_INPUT_NODE, input_amp_caps,
-			250, 3, FALSE, (UCHAR)path.connection_index);
+			250, 3, FALSE, (UCHAR)path.adc_conn_index);
 		path.input_amp_node_number       = adc_nid;
 		path.input_amp_node_capabilities = input_amp_caps;
+		path.input_amp_conn_index        = path.adc_conn_index;
 	}
 
 	DOUT(DBG_PRINT, ("Input Sample Caps: 0x%x", path.audio_input_node_sample_capabilities));
@@ -1988,7 +1919,7 @@ STDMETHODIMP_(void) HDA_Codec::hda_set_gain(BOOLEAN isInput, ULONG pathType, ULO
 							gain,
 							ch,
 							mute,
-							(UCHAR)path.connection_index
+							(UCHAR)path.input_amp_conn_index
 						);
 					}
 					if (path.pin_node_number != 0) {
@@ -2016,9 +1947,36 @@ STDMETHODIMP_(void) HDA_Codec::hda_set_input_source(ULONG path_type) {
 	for (ULONG i = 0; i < in_paths.count; ++i) {
 		HDA_INPUT_PATH& path = in_paths.paths[i];
 		if (path.path_type == path_type) {
-			DOUT(DBG_PRINT, ("Select input source 0x%lX (pin=0x%lX, adc=0x%lX, idx=%lu)",
-			        path_type, path.pin_node_number, path.audio_input_node_number, path.connection_index));
-			hda_send_verb(path.audio_input_node_number, VERB_SET_CONNECT_SEL, path.connection_index);
+			DOUT(DBG_PRINT, ("Select input source 0x%lX (pin=0x%lX, adc=0x%lX, adc_idx=%lu, mid=0x%lX, idx=%lu)",
+			        path_type, path.pin_node_number, path.audio_input_node_number, path.adc_conn_index,
+			        path.selector_node_number, path.connection_index));
+			hda_send_verb(path.audio_input_node_number, VERB_SET_CONNECT_SEL, path.adc_conn_index);
+			if (path.selector_node_number != 0) {
+				if (!path.selector_is_mixer) {
+					hda_send_verb(path.selector_node_number, VERB_SET_CONNECT_SEL, path.connection_index);
+				} else {
+					ULONG mid_caps = hda_send_verb(path.selector_node_number, 0xF00, 0x09);
+					ULONG mid_amp_caps = hda_send_verb(path.selector_node_number, 0xF00, 0x0D);
+					if (mid_amp_caps == 0 && (mid_caps & 0x02) != 0 && (mid_caps & 0x08) == 0) {
+						mid_amp_caps = afg_node_input_amp_capabilities;
+					}
+					if (mid_amp_caps != 0) {
+						ULONG conn_count = hda_send_verb(path.selector_node_number, 0xF00, 0x0E) & 0x7F;
+						for (ULONG ci = 0; ci < conn_count; ci++) {
+							BOOLEAN mute_input = (ci != path.connection_index) ? TRUE : FALSE;
+							hda_set_node_gain(
+								path.selector_node_number,
+								HDA_INPUT_NODE,
+								mid_amp_caps,
+								mute_input ? 0 : 250,
+								3,
+								mute_input,
+								(UCHAR)ci
+							);
+						}
+					}
+				}
+			}
 			if (path.input_amp_node_number != 0) {
 				hda_set_node_gain(
 					path.input_amp_node_number,
@@ -2027,7 +1985,7 @@ STDMETHODIMP_(void) HDA_Codec::hda_set_input_source(ULONG path_type) {
 					250,
 					3,
 					FALSE,
-					(UCHAR)path.connection_index
+					(UCHAR)path.input_amp_conn_index
 				);
 			}
 			active_input_source = path_type;

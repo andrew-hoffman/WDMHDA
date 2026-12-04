@@ -49,6 +49,7 @@ struct IAdapterCommon;
 typedef ULONG (*HDA_SEND_VERB_FUNC)(IAdapterCommon* adapter, ULONG codec, ULONG node, ULONG verb, ULONG command);
 
 #define MAX_OUTPUT_PATHS 16
+#define MAX_INPUT_PATHS  4
 
 typedef enum _HDA_OUTPUT_MODE {
     HDA_OUTPUT_MODE_NONE = 0,
@@ -73,6 +74,28 @@ typedef struct _HDA_OUTPUT_LIST {
     ULONG count;
     HDA_NODE_PATH paths[MAX_OUTPUT_PATHS];
 } HDA_OUTPUT_LIST;
+
+// Input path - records one ADC->[mixer/selector->]pin signal chain.
+typedef struct
+{
+    ULONG path_type;                    // HDA_PIN_MIC_IN, HDA_PIN_LINE_IN, etc.
+    ULONG pin_node_number;              // Input pin complex NID
+    ULONG adc_conn_index;               // Index on ADC's connection list
+    ULONG selector_node_number;         // Intermediate mixer/selector NID (0 if direct ADC->pin)
+    BOOLEAN selector_is_mixer;          // TRUE if selector_node_number is a mixer
+    ULONG connection_index;             // Index on selector/mixer (or ADC if direct)
+    ULONG audio_input_node_number;      // ADC (audio-input converter) NID
+    ULONG audio_input_node_sample_capabilities;
+    ULONG audio_input_node_stream_format_capabilities;
+    ULONG input_amp_node_number;        // Node used for record level
+    ULONG input_amp_node_capabilities;
+    ULONG input_amp_conn_index;         // Connection index on input_amp_node_number
+} HDA_INPUT_PATH, *PHDA_INPUT_PATH;
+
+typedef struct _HDA_INPUT_LIST {
+    ULONG count;
+    HDA_INPUT_PATH paths[MAX_INPUT_PATHS];
+} HDA_INPUT_LIST;
 
 /*****************************************************************************
  * Constants for HD Audio Codec
@@ -242,9 +265,13 @@ private:
     ULONG afg_node_output_amp_capabilities;
 
 	USHORT prev_data_format;
+	USHORT prev_input_data_format;
 
 	//Codec output paths
 	HDA_OUTPUT_LIST out_paths;
+
+	//Codec input paths
+	HDA_INPUT_LIST in_paths;
 	
 	// Saved path nodes
 	
@@ -257,6 +284,10 @@ private:
     ULONG lineout_count;
     ULONG dock_lineout_nodes[MAX_OUTPUT_PATHS];
     ULONG dock_lineout_count;
+    ULONG pin_cd_node_number;
+    ULONG analog_mixer_node_number;
+    ULONG analog_cd_mixer_index;
+    ULONG active_input_source;
 	
 	LONG HpPollingEnabled;
     LONG InShutdown;
@@ -291,10 +322,16 @@ public:
 	STDMETHODIMP_(void) hda_initialize_audio_mixer(ULONG audio_mixer_node_number, HDA_NODE_PATH& path);
 	STDMETHODIMP_(void) hda_initialize_audio_selector(ULONG audio_selector_node_number, HDA_NODE_PATH& path);
 
+	STDMETHODIMP_(NTSTATUS) hda_initialize_input_pin(ULONG pin_node_number, const ULONG* adc_nodes, ULONG adc_count, HDA_INPUT_PATH& path);
+	STDMETHODIMP_(BOOLEAN) hda_find_input_path_from_adc(ULONG adc_nid, ULONG target_pin_nid, HDA_INPUT_PATH& path);
+	STDMETHODIMP_(void) hda_initialize_audio_input_node(ULONG adc_nid, HDA_INPUT_PATH& path);
+
 	STDMETHODIMP_(BOOLEAN) hda_is_headphone_connected(void);
 	STDMETHODIMP_(void) hda_check_headphone_connection_change(void);
 
-	STDMETHODIMP_(void) hda_set_volume(ULONG volume, UCHAR ch, BOOLEAN mute);
+	STDMETHODIMP_(void) hda_set_gain(BOOLEAN isInput, ULONG pathType, ULONG gain, UCHAR ch, BOOLEAN mute);
+	STDMETHODIMP_(void) hda_set_input_source(ULONG path_type);
+	STDMETHODIMP_(void) hda_set_analog_cd_passthrough(BOOLEAN enable, UCHAR gain);
 	STDMETHODIMP_(void) hda_set_node_gain(ULONG node, ULONG node_type, ULONG capabilities, ULONG gain, UCHAR ch, BOOLEAN mute, UCHAR index = 0);
 
 	STDMETHODIMP_(UCHAR) hda_is_supported_channel_size(UCHAR size);

@@ -33,6 +33,7 @@ class CMiniportTopologyHDA
     public CUnknown
 {
 private:
+    PCFILTER_DESCRIPTOR FilterDescription;
     PADAPTERCOMMON      AdapterCommon;      // Adapter common object.
     PPORTTOPOLOGY       Port;               // Callback interface.
     PUCHAR              PortBase;           // Base port address.
@@ -112,6 +113,8 @@ public:
     /*************************************************************************
      * Friends
      */
+    friend NTSTATUS PropertyHandler_PcSpeaker(IN PPCPROPERTY_REQUEST PropertyRequest);
+
     friend
     NTSTATUS
     PropertyHandler_OnOff

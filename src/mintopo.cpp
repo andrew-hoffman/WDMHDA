@@ -190,7 +190,7 @@ Init
 
         if (NT_SUCCESS(ntStatus))
         {
-         //   AdapterCommon->MixerReset();
+             AdapterCommon->MixerReset();
         }
     }
 
@@ -233,7 +233,13 @@ GetDescription
 
     _DbgPrintF(DEBUGLVL_VERBOSE,("[CMiniportTopologyHDA::GetDescription]"));
 
-    *OutFilterDescriptor = &MiniportFilterDescriptor;
+    FilterDescription = MiniportFilterDescriptor;
+    if (!AdapterCommon->SupportsPcSpeaker()) {
+        FilterDescription.PinCount -= 1;
+        FilterDescription.NodeCount -= 2;
+        FilterDescription.ConnectionCount -= 3;
+    }
+    *OutFilterDescriptor = &FilterDescription;
 
     return STATUS_SUCCESS;
 }
@@ -1432,4 +1438,63 @@ WriteBitsToMixer
         AdapterCommon->MixerRegWrite( Reg,
                                       (data & ~mask) | ( (Value << Shift) & mask));
     }
+}
+// One hardware gain controls both channels of the mono PCBEEP source.
+static NTSTATUS PropertyHandler_PcSpeaker(IN PPCPROPERTY_REQUEST req)
+{
+    CMiniportTopologyHDA *that = (CMiniportTopologyHDA *)req->MajorTarget;
+    BOOLEAN volume = req->Node == PC_SPEAKER_VOLUME && req->PropertyItem->Id == KSPROPERTY_AUDIO_VOLUMELEVEL;
+    BOOLEAN mute = req->Node == PC_SPEAKER_MUTE && req->PropertyItem->Id == KSPROPERTY_AUDIO_MUTE;
+    if ((!volume && !mute) || !that->AdapterCommon->SupportsPcSpeaker())
+        return STATUS_INVALID_DEVICE_REQUEST;
+    if (req->Verb & KSPROPERTY_TYPE_BASICSUPPORT) {
+        ULONG flags = KSPROPERTY_TYPE_GET | KSPROPERTY_TYPE_SET | KSPROPERTY_TYPE_BASICSUPPORT;
+        ULONG full = sizeof(KSPROPERTY_DESCRIPTION) + (volume ? sizeof(KSPROPERTY_MEMBERSHEADER) + sizeof(KSPROPERTY_STEPPING_LONG) : 0);
+        if (!req->ValueSize) { req->ValueSize = full; return STATUS_BUFFER_OVERFLOW; }
+        if (req->ValueSize >= sizeof(KSPROPERTY_DESCRIPTION)) {
+            PKSPROPERTY_DESCRIPTION desc = (PKSPROPERTY_DESCRIPTION)req->Value;
+            RtlZeroMemory(desc, sizeof(*desc));
+            desc->AccessFlags = flags; desc->DescriptionSize = full;
+            desc->PropTypeSet.Set = KSPROPTYPESETID_General;
+            desc->PropTypeSet.Id = volume ? VT_I4 : VT_BOOL;
+            desc->MembersListCount = volume ? 1 : 0;
+            if (volume && req->ValueSize >= full) {
+                PKSPROPERTY_MEMBERSHEADER members = (PKSPROPERTY_MEMBERSHEADER)(desc + 1);
+                RtlZeroMemory(members, sizeof(*members));
+                members->MembersFlags = KSPROPERTY_MEMBER_STEPPEDRANGES;
+                members->MembersSize = sizeof(KSPROPERTY_STEPPING_LONG); members->MembersCount = 1;
+                PKSPROPERTY_STEPPING_LONG range = (PKSPROPERTY_STEPPING_LONG)(members + 1);
+                RtlZeroMemory(range, sizeof(*range));
+                range->Bounds.SignedMinimum = -2260992; // -34.5 dB, 16.16
+                range->Bounds.SignedMaximum = 0;
+                range->SteppingDelta = 98304; // 1.5 dB, 16.16
+                req->ValueSize = full;
+            } else req->ValueSize = sizeof(*desc);
+            return STATUS_SUCCESS;
+        }
+        if (req->ValueSize >= sizeof(ULONG)) {
+            *(PULONG)req->Value = flags; req->ValueSize = sizeof(ULONG); return STATUS_SUCCESS;
+        }
+        return STATUS_BUFFER_TOO_SMALL;
+    }
+    if (req->InstanceSize < sizeof(LONG)) return STATUS_INVALID_PARAMETER;
+    LONG channel = *(PLONG)req->Instance;
+    if (channel != CHAN_LEFT && channel != CHAN_MASTER) return STATUS_INVALID_PARAMETER;
+    if (!req->ValueSize) { req->ValueSize = sizeof(LONG); return STATUS_BUFFER_OVERFLOW; }
+    if (req->ValueSize < sizeof(LONG)) return STATUS_BUFFER_TOO_SMALL;
+    BYTE reg = volume ? DSP_MIX_PCSPEAKER_GAIN : DSP_MIX_PCSPEAKER_MUTE;
+    if (req->Verb & KSPROPERTY_TYPE_GET) {
+        BYTE value = that->AdapterCommon->MixerRegRead(reg);
+        *(PLONG)req->Value = volume ? ((LONG)value - 23) * 98304 : (value ? TRUE : FALSE);
+    } else if (req->Verb & KSPROPERTY_TYPE_SET) {
+        LONG value = *(PLONG)req->Value;
+        if (volume) {
+            if (value < -2260992) value = -2260992;
+            if (value > 0) value = 0;
+            value = (value + 2260992 + 49152) / 98304;
+        } else value = value ? 1 : 0;
+        that->AdapterCommon->MixerRegWrite(reg, (BYTE)value);
+    } else return STATUS_INVALID_DEVICE_REQUEST;
+    req->ValueSize = sizeof(LONG);
+    return STATUS_SUCCESS;
 }

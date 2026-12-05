@@ -467,7 +467,7 @@ StartDevice
         }
 
         //
-        // Start the SB wave miniport if it exists.
+        // Start the HDA wave miniport if it exists.
         //
         if (resourceListWave)
         {
@@ -488,7 +488,7 @@ StartDevice
 
             resourceListWave->Release();
         }
-
+		
         if (resourceListWaveTable)
         {
             resourceListWaveTable->Release();
@@ -528,12 +528,30 @@ StartDevice
                                   resourceListUart,
                                   IID_IPortDMus,
                                   pAdapterCommon->MidiPortDriverDest(),
-                                  NULL );
-            }
+                                  NULL ); // no KS pin connection
+								  // uart mixing is external
+								  // may be routed to line-in
 
             resourceListUart->Release();
         }
-
+		
+		//
+        // Establish physical connections between filters as shown.
+        //
+        //              +------+    +------+
+        //              | Wave |    | Topo |
+        //  Capture <---|0    1|<===|6    2|<--- CD
+        //              |      |    |      |
+        //   Render --->|2    3|===>|0    3|<--- Line In
+        //              +------+    |      |
+        //                          |     4|<--- Mic
+        //                          |      |
+        //                 Synth -->|1    5|---> Line Out
+        //                          +------+
+        //
+		
+		
+		//TODO: add extra pins on Minwave for multiple input capture at once
         if (unknownTopology)
         {
             if (unknownWave)
@@ -549,7 +567,8 @@ StartDevice
                                             unknownTopology,
                                             0 );
             }
-
+			
+			/*
             if (unknownFmSynth)
             {
                 PcRegisterPhysicalConnection( (PDEVICE_OBJECT)DeviceObject,
@@ -558,6 +577,7 @@ StartDevice
                                             unknownTopology,
                                             1 );
             }
+			*/
         }
 
         if (pAdapterCommon)
@@ -720,7 +740,32 @@ AssignResources
 	// i think the game port is provided by the SIO
 	// TODO: research whether MIDI UART gets its own device and uses generic driver,
 	// or needs to be installed by my inf/driver. 
+	// if it doesnt share the same IRQ there's really no need
+	
 	*ResourceListUart      = NULL;
+	
+	/*
+    if (NT_SUCCESS(ntStatus) && detectedUart)
+    {
+        ntStatus =
+            PcNewResourceSublist
+            (
+                ResourceListUart,
+                NULL,
+                PagedPool,
+                ResourceList,
+                2
+            );
+
+        if (NT_SUCCESS(ntStatus))
+        {
+            SUCCEEDS((*ResourceListUart)->
+                AddPortFromParent(ResourceList,0));
+            SUCCEEDS((*ResourceListUart)->
+                AddInterruptFromParent(ResourceList,0));
+        }
+    }
+	*/
 
     *ResourceListAdapter   = NULL;
     if (NT_SUCCESS(ntStatus))

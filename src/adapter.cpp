@@ -156,10 +156,7 @@ DriverEntry
  * AddDevice()
  *****************************************************************************
  * This function is called by the operating system when the device is added.
- * note that PcAddAdapterDevice takes the PDO but only returns a NTSTATUS
- * and doesn't let us get at the DeviceExtension on the new DeviceObject
- * that it created. 
- * Hence the terrible workaround to allow for more than one in flight
+ * Create the FDO and attach it to the device stack
  */
 extern "C"
 NTSTATUS
@@ -184,8 +181,16 @@ AddDevice
                                             0 );
     if (NT_SUCCESS(ntStatus))
     {
-        // PcAddAdapterDevice has attached its FDO to this PDO. Save the PDO
-        // in PortCls' per-device extension for the later StartDevice call.
+        /*
+		PcAddAdapterDevice has attached its FDO to this PDO. Save the PDO
+        in PortCls' per-device extension for the later StartDevice call.
+		
+		this is kind of a hack because PcAddAdapterDevice already saves the PDO
+		in its DeviceExtension but Portcls doesn't provide a way to access it later
+		to use with other functions that need it like accessing PCI config space,
+		and the offset may change between OS versions.		
+		*/
+		
         PDEVICE_OBJECT fdo = IoGetAttachedDeviceReference(PhysicalDeviceObject);
         if (   (fdo != NULL)
 			&& (fdo != PhysicalDeviceObject)) //ensure PDO wasn't top of stack
@@ -645,6 +650,8 @@ AssignResources
         DOUT (DBG_ERROR, ("AssignResources: Insufficient resources - no 16KB HDA memory BAR found!"));
         ntStatus = STATUS_INSUFFICIENT_RESOURCES;
     }
+	
+	//TODO: Polling mode and/or MSI support if OS doesn't assign an interrupt
     else if (countIRQ < 1)
     {
         DOUT (DBG_ERROR, ("AssignResources: Insufficient resources - no IRQ found!"));
@@ -703,12 +710,19 @@ AssignResources
                 AddInterruptFromParent(ResourceList, 0));
         }
     }
-
+	
+	// HD Audio doesn't have hardware for wavetable or FM synth
+	// if emulating these in software, they don't need HW resources
     *ResourceListWaveTable = NULL;
-    *ResourceListUart      = NULL;
     *ResourceListFmSynth   = NULL;
+	
+	// there are some motherboards with HD Audio and a game-port header
+	// i think the game port is provided by the SIO
+	// TODO: research whether MIDI UART gets its own device and uses generic driver,
+	// or needs to be installed by my inf/driver. 
+	*ResourceListUart      = NULL;
 
-    *ResourceListAdapter = NULL;
+    *ResourceListAdapter   = NULL;
     if (NT_SUCCESS(ntStatus))
     {
         ntStatus =
@@ -791,7 +805,7 @@ AdapterDispatchPnp
 
     PIO_STACK_LOCATION pIrpStack = IoGetCurrentIrpStackLocation(pIrp);
 
-    if( pIrpStack->MinorFunction == IRP_MN_FILTER_RESOURCE_REQUIREMENTS )
+    if (pIrpStack->MinorFunction == IRP_MN_FILTER_RESOURCE_REQUIREMENTS)
     {
         _DbgPrintF(DEBUGLVL_VERBOSE,("[AdapterDispatchPnp] - IRP_MN_FILTER_RESOURCE_REQUIREMENTS"));
         pIrp->IoStatus.Status = ntStatus;

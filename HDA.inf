@@ -141,11 +141,11 @@ AddService=,0x2
 ;; AMD APU
 %AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1022&DEV_157A
 %AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1022&DEV_15E3
-;; ATI / AMD HDMI Audio
-%AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1002&DEV_0002
-%AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1002&DEV_1308
-%AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1002&DEV_157A
-%AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1002&DEV_15B3
+;; ATI / AMD HDMI / Display Audio
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_0002
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_1308
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_157A
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_15B3
 
 ;;============================================================================
 ;; NVIDIA
@@ -351,6 +351,53 @@ AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,HDA_AMD.Topo
 AddService = HDA, 0x00000002, sndblst_Service_Inst
 
 ;;============================================================================
+;; Driver Installation Sections - AMD / ATI Display Audio
+;;============================================================================
+[HDA_AMD_Display]
+AlsoInstall=KS.Registration(ks.inf),WDMAUDIO.Registration(wdmaudio.inf)
+CopyFiles=HDA.CopyList
+AddReg=WDM_HDA.AddReg, HDA_AMD_Display.AddReg
+
+[HDA_AMD_Display.Interfaces]
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Wave%,HDA_AMD_Display.Wave
+AddInterface=%KSCATEGORY_RENDER%,%KSNAME_Wave%,HDA_AMD_Display.Wave
+AddInterface=%KSCATEGORY_CAPTURE%,%KSNAME_Wave%,HDA_AMD_Display.Wave
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Topology%,HDA_AMD_Display.Topo
+AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,HDA_AMD_Display.Topo
+
+[HDA_AMD_Display.Wave]
+AddReg=HDA_AMD_Display.Wave.AddReg
+[HDA_AMD_Display.Wave.AddReg]
+HKR,,CLSID,,%Proxy.CLSID%
+HKR,,FriendlyName,,%AMD_Display.Wave.szPname%
+
+[HDA_AMD_Display.Topo]
+AddReg=HDA_AMD_Display.Topo.AddReg
+[HDA_AMD_Display.Topo.AddReg]
+HKR,,CLSID,,%Proxy.CLSID%
+HKR,,FriendlyName,,%AMD_Display.Topology.szPname%
+
+[HDA_AMD_Display.AddReg]
+HKR,Drivers\wave\wdmaud.drv,Description,,%AMD_Display.DeviceDesc%
+HKR,Drivers\mixer\wdmaud.drv,Description,,%AMD_Display.DeviceDesc%
+
+[HDA_AMD_Display.NT]
+Include=ks.inf, wdmaudio.inf
+Needs=KS.Registration, WDMAUDIO.Registration
+CopyFiles=HDA.CopyList
+AddReg=WDM_HDA.AddReg, HDA_AMD_Display.AddReg
+
+[HDA_AMD_Display.NT.Interfaces]
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Wave%,HDA_AMD_Display.Wave
+AddInterface=%KSCATEGORY_RENDER%,%KSNAME_Wave%,HDA_AMD_Display.Wave
+AddInterface=%KSCATEGORY_CAPTURE%,%KSNAME_Wave%,HDA_AMD_Display.Wave
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Topology%,HDA_AMD_Display.Topo
+AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,HDA_AMD_Display.Topo
+
+[HDA_AMD_Display.NT.Services]
+AddService = HDA, 0x00000002, sndblst_Service_Inst
+
+;;============================================================================
 ;; Driver Installation Sections - NVIDIA
 ;;============================================================================
 [HDA_NVIDIA]
@@ -395,6 +442,53 @@ AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Topology%,HDA_NVIDIA.Topo
 AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,HDA_NVIDIA.Topo
 
 [HDA_NVIDIA.NT.Services]
+AddService = HDA, 0x00000002, sndblst_Service_Inst
+
+;;============================================================================
+;; Driver Installation Sections - NVIDIA Display Audio
+;;============================================================================
+[HDA_NVIDIA_Display]
+AlsoInstall=KS.Registration(ks.inf),WDMAUDIO.Registration(wdmaudio.inf)
+CopyFiles=HDA.CopyList
+AddReg=WDM_HDA.AddReg, HDA_NVIDIA_Display.AddReg
+
+[HDA_NVIDIA_Display.Interfaces]
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Wave%,HDA_NVIDIA_Display.Wave
+AddInterface=%KSCATEGORY_RENDER%,%KSNAME_Wave%,HDA_NVIDIA_Display.Wave
+AddInterface=%KSCATEGORY_CAPTURE%,%KSNAME_Wave%,HDA_NVIDIA_Display.Wave
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Topology%,HDA_NVIDIA_Display.Topo
+AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,HDA_NVIDIA_Display.Topo
+
+[HDA_NVIDIA_Display.Wave]
+AddReg=HDA_NVIDIA_Display.Wave.AddReg
+[HDA_NVIDIA_Display.Wave.AddReg]
+HKR,,CLSID,,%Proxy.CLSID%
+HKR,,FriendlyName,,%NVIDIA_Display.Wave.szPname%
+
+[HDA_NVIDIA_Display.Topo]
+AddReg=HDA_NVIDIA_Display.Topo.AddReg
+[HDA_NVIDIA_Display.Topo.AddReg]
+HKR,,CLSID,,%Proxy.CLSID%
+HKR,,FriendlyName,,%NVIDIA_Display.Topology.szPname%
+
+[HDA_NVIDIA_Display.AddReg]
+HKR,Drivers\wave\wdmaud.drv,Description,,%NVIDIA_Display.DeviceDesc%
+HKR,Drivers\mixer\wdmaud.drv,Description,,%NVIDIA_Display.DeviceDesc%
+
+[HDA_NVIDIA_Display.NT]
+Include=ks.inf, wdmaudio.inf
+Needs=KS.Registration, WDMAUDIO.Registration
+CopyFiles=HDA.CopyList
+AddReg=WDM_HDA.AddReg, HDA_NVIDIA_Display.AddReg
+
+[HDA_NVIDIA_Display.NT.Interfaces]
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Wave%,HDA_NVIDIA_Display.Wave
+AddInterface=%KSCATEGORY_RENDER%,%KSNAME_Wave%,HDA_NVIDIA_Display.Wave
+AddInterface=%KSCATEGORY_CAPTURE%,%KSNAME_Wave%,HDA_NVIDIA_Display.Wave
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Topology%,HDA_NVIDIA_Display.Topo
+AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,HDA_NVIDIA_Display.Topo
+
+[HDA_NVIDIA_Display.NT.Services]
 AddService = HDA, 0x00000002, sndblst_Service_Inst
 
 ;;============================================================================
@@ -659,13 +753,21 @@ Intel.DeviceDesc="Intel HD Audio Controller"
 Intel.Wave.szPname="Intel HD Audio"
 Intel.Topology.szPname="Intel HD Audio"
 
-AMD.DeviceDesc="AMD HD Audio Controller"
-AMD.Wave.szPname="AMD HD Audio"
-AMD.Topology.szPname="AMD HD Audio"
+AMD.DeviceDesc="AMD Motherboard HD Audio"
+AMD.Wave.szPname="AMD Motherboard HD Audio"
+AMD.Topology.szPname="AMD Motherboard HD Audio"
 
-NVIDIA.DeviceDesc="NVIDIA HD Audio"
-NVIDIA.Wave.szPname="NVIDIA HD Audio"
-NVIDIA.Topology.szPname="NVIDIA HD Audio"
+AMD_Display.DeviceDesc="AMD Display HD Audio"
+AMD_Display.Wave.szPname="AMD Display HD Audio"
+AMD_Display.Topology.szPname="AMD Display HD Audio"
+
+NVIDIA.DeviceDesc="NVIDIA Motherboard HD Audio"
+NVIDIA.Wave.szPname="NVIDIA Motherboard HD Audio"
+NVIDIA.Topology.szPname="NVIDIA Motherboard HD Audio"
+
+NVIDIA_Display.DeviceDesc="NVIDIA Display HD Audio"
+NVIDIA_Display.Wave.szPname="NVIDIA Display HD Audio"
+NVIDIA_Display.Topology.szPname="NVIDIA Display HD Audio"
 
 VIA.DeviceDesc="VIA HD Audio Controller"
 VIA.Wave.szPname="VIA HD Audio"

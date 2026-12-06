@@ -1652,7 +1652,9 @@ CMiniportWaveCyclicStreamHDA::SetState (IN KSSTATE NewState){
             break;
     }
 
-    State = NewState;  
+    if (NT_SUCCESS(ntStatus)) {
+        State = NewState;
+    }
     return ntStatus;
 }
 

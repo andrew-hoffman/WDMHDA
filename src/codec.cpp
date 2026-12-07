@@ -448,12 +448,18 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 	analog_cd_mixer_index = 0xFF;
 
 	
-	//very simple one-shot topology parser
-	//collect output pins during the scan, then initialize them at the end
+	/*
+	Simple one-shot topology parser
+	Collects output & input nodes into lists during the scan,
+	then initializes them at the end.
+	
+	Currently supports up to MAX_PATHS output nodes
+	but only one line-in and mic-in.
+	*/
 	
 	DbgPrint( ("\n\nLIST OF ALL NODES IN AFG:"));
 	
-	//For all nodes in this AFG
+	//Loop through all nodes in AFG
 	for (ULONG node = ((subordinate_node_count_reponse >> 16) & 0xFF), 
 		last_node = (node+(subordinate_node_count_reponse & 0xFF)), 
 		type_of_node = 0; node < last_node; node++) {
@@ -469,18 +475,14 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 		//process node
 		if(type_of_node == HDA_WIDGET_AUDIO_OUTPUT) {
 			DbgPrint( ("Output Converter"));
-
 			//disable every audio output (for now) by connecting it to stream 0
 			hda_send_verb(node, 0x706, 0x00);
-			//if initing a path with a pin complex numerically earlier
-			//this will disable it again.
-			//TODO: remove this when moving beyond one-shot parser
 		}
 		else if(type_of_node == HDA_WIDGET_AUDIO_INPUT) {
 			DbgPrint( ("Input Converter"));
-			//where to connect the input converters?
 			//disable every audio input (for now) by connecting it to stream 0
 			hda_send_verb(node, 0x706, 0x00);
+			//add to input list
 			if (adc_count < (MAX_INPUT_PATHS * 4)) {
 				adc_nodes[adc_count++] = node;
 			}
@@ -792,8 +794,6 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 		}
 	}
 	
-	//and we're done.
-	
 	if (out_paths.count == 0) {
 		//no usable output paths have been found
 		DbgPrint("\nCodec does not have any usable output PINs");
@@ -941,7 +941,7 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_output_pin ( ULONG pin_node_nu
 	//enable PIN amp and output buffers
 	hda_enable_pin_output(pin_node_number, is_headphone);
 	
-	//if Digital output type (bit 9)
+	//if Digital output type (bit 9 of Capabilities)
 	if (caps & 0x200){
 
 		//set DIGEN
@@ -1049,9 +1049,9 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_output(ULONG output_node_num
 		hda_send_verb(output_node_number, 0x72d, 0x01);
 	}
 
-	//if Digital converter (bit 9), enable DIGEN
+	//if Digital converter (bit 9 of Capabilities)
 	if (caps & 0x200) {
-		hda_send_verb(output_node_number, 0x70D, 0x01);
+		hda_send_verb(output_node_number, 0x70D, 0x01); // enable DIGEN
 		
 		// AMD HDMI audio codec revision 3 or newer
 		if (codec_id == 0x1002AA01 && (((revision_id & 0xFF00) >> 8) >= 3) ){
@@ -1819,15 +1819,20 @@ STDMETHODIMP_(UCHAR) HDA_Codec::hda_is_supported_sample_rate(ULONG sample_rate) 
 	// audio_output_node_sample_capabilities
     //
 
-	//if (!afg_node_sample_capabilities){
-	//	    DOUT (DBG_SYSINFO, ("AFG node reports no sample rates supported"));
-	//		//VIA codecs report 0 here, must defer to the pin sample rate support
-	//}
+	if (!afg_node_sample_capabilities){
+		    DOUT (DBG_SYSINFO, ("AFG node reports no sample rates supported"));
+			//VIA codecs report 0 here, must defer to the pin sample rate support
+	} else {
+		caps &= afg_node_sample_capabilities;
+	}
 	
 	//find the union of capabilities of all connected output paths
 	for (ULONG i = 0; i < out_paths.count; ++i){
-		//DOUT(DBG_ERROR, ("caps %X", out_paths.paths[i].audio_output_node_sample_capabilities));
-		caps &= out_paths.paths[i].audio_output_node_sample_capabilities;
+		ULONG node_caps = out_paths.paths[i].audio_output_node_sample_capabilities;
+		if (node_caps){
+			//DOUT(DBG_ERROR, ("path %d caps %X", i, node_caps));
+			caps &= node_caps;
+		}
 	}
 
 	if (caps == 0){

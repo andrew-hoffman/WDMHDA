@@ -1233,17 +1233,17 @@ Init
 	BdlBufferSize		= 0;
 	BdlNotificationInterval = 0;
 
+	// Program the initial format before computing notification chunk size so
+	// FormatSampleRate / FormatChannels / FormatBitDepth are populated.
+	ntStatus = SetFormat( DataFormat );
+	if (!NT_SUCCESS(ntStatus)) {
+		return ntStatus;
+	}
+
 	// Default to 10 ms notification interval in case SetNotificationFreq
-	// is not called before SetFormat / stream start.
+	// is not called before stream start.
 	ULONG framingSize = 0;
 	SetNotificationFreq(10, &framingSize);
-	
-	/* even if this format setting fails,
-	 we need to return success from this function
-	 or the DmaChannel will get deleted.
-	 TODO: figure out a better way
-	 */
-	SetFormat( DataFormat );
 
 	// Start jack polling on stream setup rather than during driver install
 	if (Miniport && Miniport->AdapterCommon) {

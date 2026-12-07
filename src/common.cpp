@@ -226,6 +226,11 @@ private:
     BOOL                    m_bCaptureActive;
     BYTE                    MixerSettings[DSP_MIX_MAXREGS];
 
+	// ISR diagnostic counters (incremented in InterruptServiceRoutine)
+	ULONG                   m_IrqStreamCount;
+	ULONG                   m_IrqCtrlCount;
+	ULONG                   m_IrqNoneCount;
+
 	//Jack Polling state
 	KTIMER JackPollTimer;
 	KDPC JackPollDpc;
@@ -530,6 +535,10 @@ CAdapterCommon::Init
     //
     m_pDeviceObject = DeviceObject;
     m_pPDO = PDO;
+
+	m_IrqStreamCount = 0;
+	m_IrqCtrlCount = 0;
+	m_IrqNoneCount = 0;
 
 	//init mutex & spin lock protecting the communication to the codec
 	ASSERT(KeGetCurrentIrql() == PASSIVE_LEVEL);
@@ -2637,10 +2646,13 @@ NTSTATUS InterruptServiceRoutine
     // get out of here immediately if it's not our IRQ
 	HDA_INTERRUPT_TYPE irqType = that->AcknowledgeIRQ();
 	if(irqType == HDAINT_NONE) {
+		that->m_IrqNoneCount++;
 		return STATUS_UNSUCCESSFUL;
 	} else if (irqType != HDAINT_STREAM) {
+		that->m_IrqCtrlCount++;
 		return STATUS_SUCCESS; //without queuing the DPC
 	}
+	that->m_IrqStreamCount++;
 
     if(!(that->m_pServiceGroupWave)){
 		return STATUS_UNSUCCESSFUL;
@@ -2711,6 +2723,8 @@ STDMETHODIMP_(NTSTATUS) CAdapterCommon::hda_stop_stream (BOOLEAN In) {
 
 	//clear error bits
 	writeUCHAR(StreamBase + 0x03, 0x1C);
+	DOUT (DBG_SYSINFO, ("HDA: IRQ counts (stream=%lu ctrl=%lu none=%lu)",
+		m_IrqStreamCount, m_IrqCtrlCount, m_IrqNoneCount));
     return ntStatus;
 }
 
@@ -2722,6 +2736,9 @@ STDMETHODIMP_(void) CAdapterCommon::hda_start_sound(BOOLEAN In) {
 
 	DOUT (DBG_SYSINFO, ("HDA: starting output stream pos %s %d",
 		In ? "input" : "output", readULONG(StreamBase + 0x04)));
+	m_IrqStreamCount = 0;
+	m_IrqCtrlCount = 0;
+	m_IrqNoneCount = 0;
 	//
     // Make sure there is a wave port driver.
     //
@@ -2768,7 +2785,8 @@ STDMETHODIMP_(void) CAdapterCommon::hda_stop_sound(BOOLEAN In) {
 	if((readUCHAR(StreamBase + 0x00) & 0x2)==0x2) {
 		DOUT (DBG_ERROR, ("HDA: can not stop stream"));
 	}
-	DOUT (DBG_SYSINFO, ("HDA: stopped stream pos %d", readULONG(StreamBase + 0x04)));
+	DOUT (DBG_SYSINFO, ("HDA: stopped stream pos %d (IRQ stream=%lu ctrl=%lu none=%lu)",
+		readULONG(StreamBase + 0x04), m_IrqStreamCount, m_IrqCtrlCount, m_IrqNoneCount));
 }
 
 

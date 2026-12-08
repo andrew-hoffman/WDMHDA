@@ -964,9 +964,7 @@ DataRangeIntersection
  *In DirectSound mode it may be reused including at different sample rates.
  */
 
-STDMETHODIMP
-CMiniportWaveCyclicHDA::
-NewStream
+STDMETHODIMP CMiniportWaveCyclicHDA::NewStream
 (
     OUT     PMINIPORTWAVECYCLICSTREAM * OutStream,
     IN      PUNKNOWN                    OuterUnknown,
@@ -1019,13 +1017,13 @@ NewStream
 
     ntStatus = ValidateFormat(DataFormat);
 
-	if (!NT_SUCCESS(ntStatus)){
+	if (!NT_SUCCESS(ntStatus)) {
 		_DbgPrintF( DEBUGLVL_VERBOSE, 
             ("Data format is invalid, stream not created") );
 		return ntStatus;
 	}
     	
-    if (! dmaChannel) {
+    if (!dmaChannel) {
         ntStatus = STATUS_INVALID_DEVICE_REQUEST;
     } else {
         //
@@ -1034,13 +1032,10 @@ NewStream
         CMiniportWaveCyclicStreamHDA *stream =
             new(PoolType) CMiniportWaveCyclicStreamHDA(OuterUnknown);
 
-        if (stream)
-        {
+        if (stream) {
             stream->AddRef();
 
-            ntStatus =
-                stream->Init
-                (
+            ntStatus = stream->Init (
                     this,
                     Channel,
                     isCapture,
@@ -1048,14 +1043,10 @@ NewStream
                     dmaChannel
                 );
 
-            if (NT_SUCCESS(ntStatus))
-            {
-                if (isCapture)
-                {
+            if (NT_SUCCESS(ntStatus)) {
+                if (isCapture) {
                     AllocatedCapture = TRUE;
-                }
-                else
-                {
+                } else {
                     AllocatedRender = TRUE;
                 }
 

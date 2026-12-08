@@ -396,11 +396,9 @@ StartDevice
                                          &resourceListUart,
                                          &resourceListAdapter );
 
-    if(NT_SUCCESS(ntStatus))
-    {
+    if(NT_SUCCESS(ntStatus)) {
         PADAPTERCOMMON pAdapterCommon = NULL;
-        if (resourceListAdapter)
-        {
+        if (resourceListAdapter) {
             PUNKNOWN pUnknownCommon;
 
             // create a new adapter common object
@@ -408,29 +406,24 @@ StartDevice
                                          IID_IAdapterCommon,
                                          NULL,
                                          NonPagedPool );
-            if (NT_SUCCESS(ntStatus))
-            {
+            if (NT_SUCCESS(ntStatus)) {
                 ASSERT( pUnknownCommon );
 
                 // query for the IAdapterCommon interface
                 ntStatus = pUnknownCommon->QueryInterface( IID_IAdapterCommon,
                                                            (PVOID *)&pAdapterCommon );
-                if (NT_SUCCESS(ntStatus))
-                {                    
+                if (NT_SUCCESS(ntStatus)) {                    
                      // Initialize the object
                      // Retrieve this adapter's PDO from its PortCls extension.
                     PDEVICE_OBJECT pdo = ADAPTER_PDO_SLOT(DeviceObject);
-                    if (pdo != NULL)
-                    {
+                    if (pdo != NULL) {
                         ntStatus = pAdapterCommon->Init( resourceListAdapter,
                                                          DeviceObject, pdo );
-                    }
-                    else
-                    {
+                    } else {
                         ntStatus = STATUS_NO_SUCH_DEVICE;
                     }
-                    if (NT_SUCCESS(ntStatus))
-                    {
+					
+                    if (NT_SUCCESS(ntStatus)) {
                         // register with PortCls for power-management services
                         ntStatus = PcRegisterAdapterPowerManagement( (PUNKNOWN)pAdapterCommon,
                                                                      DeviceObject );
@@ -446,10 +439,8 @@ StartDevice
         //
         // Start the topology miniport if it exists.
         //
-        if (resourceListTopology)
-        {
-            if (NT_SUCCESS(ntStatus))
-            {
+        if (resourceListTopology) {
+            if (NT_SUCCESS(ntStatus)) {
                 ntStatus = InstallSubdevice( DeviceObject,
                                              Irp,
                                              L"Topology",
@@ -469,10 +460,8 @@ StartDevice
         //
         // Start the HDA wave miniport if it exists.
         //
-        if (resourceListWave)
-        {
-            if (NT_SUCCESS(ntStatus))
-            {
+        if (resourceListWave) {
+            if (NT_SUCCESS(ntStatus)) {
                 ntStatus = InstallSubdevice( DeviceObject,
                                              Irp,
                                              L"Wave",
@@ -489,15 +478,13 @@ StartDevice
             resourceListWave->Release();
         }
 		
-        if (resourceListWaveTable)
-        {
+        if (resourceListWaveTable) {
+			// no wavetable yet
             resourceListWaveTable->Release();
         }
 
-        if (resourceListFmSynth)
-        {
-            if (NT_SUCCESS(ntStatus))
-            {
+        if (resourceListFmSynth) {
+            if (NT_SUCCESS(ntStatus)) {
                 InstallSubdevice( DeviceObject,
                                   Irp,
                                   L"FMSynth",
@@ -514,10 +501,8 @@ StartDevice
             resourceListFmSynth->Release();
         }
 
-        if (resourceListUart)
-        {
-            if (NT_SUCCESS(ntStatus))
-            {
+        if (resourceListUart) {
+            if (NT_SUCCESS(ntStatus)) {
                 InstallSubdevice( DeviceObject,
                                   Irp,
                                   L"Uart",
@@ -531,6 +516,7 @@ StartDevice
                                   NULL ); // no KS pin connection
 								  // uart mixing is external
 								  // may be routed to line-in
+			}
 
             resourceListUart->Release();
         }
@@ -552,10 +538,8 @@ StartDevice
 		
 		
 		//TODO: add extra pins on Minwave for multiple input capture at once
-        if (unknownTopology)
-        {
-            if (unknownWave)
-            {
+        if (unknownTopology) {
+            if (unknownWave) {
                 PcRegisterPhysicalConnection( (PDEVICE_OBJECT)DeviceObject,
                                             unknownTopology,
                                             6,
@@ -569,8 +553,7 @@ StartDevice
             }
 			
 			/*
-            if (unknownFmSynth)
-            {
+            if (unknownFmSynth) {
                 PcRegisterPhysicalConnection( (PDEVICE_OBJECT)DeviceObject,
                                             unknownFmSynth,
                                             1,
@@ -579,26 +562,26 @@ StartDevice
             }
 			*/
         }
+		
+		//Cleanup, release extra references
 
-        if (pAdapterCommon)
-        {
+        if (pAdapterCommon) {
             pAdapterCommon->Release();
         }
 
-        if (unknownTopology)
-        {
+        if (unknownTopology) {
             unknownTopology->Release();
         }
-        if (unknownWave)
-        {
+
+		if (unknownWave) {
             unknownWave->Release();
         }
-        if (unknownWaveTable)
-        {
+		
+        if (unknownWaveTable) {
             unknownWaveTable->Release();
         }
-        if (unknownFmSynth)
-        {
+		
+        if (unknownFmSynth) {
             unknownFmSynth->Release();
         }
 

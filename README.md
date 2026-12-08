@@ -1,6 +1,6 @@
 # HD Audio driver for Windows 98SE / ME, 2000 and XP
 
-This is a High Definition Audio aka Azalia codec and controller driver for retro Windows OSes. It supports the motherboard onboard audio for Intel 915 and later chipsets as well as other manufacturers that conform to the HD Audio standard.
+This project is a High Definition Audio aka Azalia codec and controller driver for retro Windows OSes. It supports the motherboard onboard audio for Intel 915 and later chipsets as well as other manufacturer's chipsets and sound cards that conform to the UAA HD Audio standard.
 
 [Releases](https://github.com/andrew-hoffman/WDMHDA/releases)
 [Issues tracker](https://github.com/andrew-hoffman/WDMHDA/issues)
@@ -12,14 +12,14 @@ This is a High Definition Audio aka Azalia codec and controller driver for retro
 | Windows 3.x            | No               | Use SBEMU or Watler's World HDA driver instead                                          |
 | Windows NT 3.x, 4.0    | No               | May work using [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm)          |
 | Windows 95 all versions| No               | May work using [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm)          |
-| Windows 98 1st Edition | Yes *            | Known issues with sample rate and bit depth conversion                                  |
+| Windows 98 1st Edition | Yes*             | Known issues with sample rate and bit depth conversion                                  |
 | Windows 98se and Me    | Yes              | Limited to 16-bit audio and 96 khz sample rate                                          |
 | Windows 2000           | Yes              | Pre-SP3 limited to 16 bit audio                                                         |
 | Windows XP             | Yes              | Already has official HDA bus driver (KB888111)                                          |
 
 ## Hardware Support
 
-This driver is known to function well in VMware, VirtualBox, QEMU, and with Intel, Nvidia, AMD & VIA chipset HD Audio controllers and Realtek, VIA, IDT, and Analog Devices codecs. Creative Labs (CA0110 and CA0112 based devices only), Cirrus Logic and HDMI/Displayport Display Audio devices are not well supported yet.
+This driver is known to function well in VMware, VirtualBox, and QEMU, and with Intel, Nvidia, AMD & VIA chipset HD Audio controllers and Realtek, VIA, IDT, and Analog Devices codecs. Creative Labs (CA0110 and CA0112 based devices only), Cirrus Logic and HDMI/Displayport Display Audio devices are supported experimentally.
 
 This driver is dependent on the BIOS Pin Configuration defaults for selecting a sensible combination of outputs and there are no overrides yet for buggy BIOSes. You may experience failure to load, complete silence, garbled or glitchy audio, possibly horrible screeching and popping noises or static.
 
@@ -49,35 +49,24 @@ Remove the HD Audio Controller device in Device Manager and restart. You may the
 
 ## Current Limitations
 
+- **I cannot guarantee compatibility with all real hardware. This driver may freeze, crash, fail to start or output horrible noises.**
 - Only supports up to 16-bit stereo audio at 48khz sample rate by default. Formats up to 96khz 32-bit can be enabled by setting Registry keys for Windows 2000 and up. This is because 9x doesn't make the best choices about resampling.
-- Playback only. Recording from line or mic in is not supported yet
-- Single audio stream, no hardware mixing
-- No EAX or other positional sound API support. EAX 2.0 can be done in software by DirectSound
+- Recording is supported from line-in, microphone and CD sources but is experimental only
+- Single input and output audio stream, no hardware mixing
+- No EAX or other positional sound API support. EAX 2.0 can be done in software by DirectSound if the Audio Acceleration slider is set to Maximum. 
 - Audio latency is ~40 ms at best. This is a kernel limit
-- Volume control is only implemented for the main mix output
-- Jack retasking is not supported. All jacks will be set as outputs if they can be. Only Front outputs are currently enabled, Rear and Surround will be silent. Connecting to a headphone output will mute the speaker outputs but line-outs will not be affected.
-- HDMI audio requires support from the display driver to enable the transmission of audio packets. This is only supported for a few cards in Velocity9x > 1.2.0.
-- Analog CD audio is not mixed into the audio output. Digital Audio Extraction is supported. Enable this as described above.
-- DOS Sound Blaster emulation is normally provided by Microsoft's WDM emulator `SBEMUL.SYS` which only supports 8-bit stereo digital sound and General MIDI but does not emulate OPL. You can use @sdz_mods 's VOPL3 to add OPL emulation for DOS. DOSBox can also be used to run games with OPL emulation. There is a patched version of SBEMUL available from SweetLow which will support 16-bit digital sound (high DMA the same as low DMA).
-- I cannot guarantee compatibility with all real hardware. This driver may freeze, crash, fail to start or output horrible noises. 
+- Bass and treble sliders in the Volume Control do not work
+- Jack retasking is not supported. All jacks will be set as outputs if they can be. Only Front outputs are currently enabled, Rear and Surround will be silent. Connecting headphones will mute the speaker outputs, but line-outs will not be muted unless they are the only output.
+- HDMI audio requires support from the display driver to enable the transmission of audio packets. This is only supported for a few AMD video cards with use of Velocity9x versions 1.3.0 or newer.
+- Analog CD audio may not be mixed into the audio output. Use the steps described above to enable Digital Audio Extraction instead.
+- DOS Sound Blaster emulation is normally provided by Microsoft's WDM emulator `SBEMUL.SYS` which only supports 8-bit stereo digital sound and General MIDI but does not emulate OPL. You can use @sdz_mods 's VOPL3 to add OPL emulation for DOS. DOSBox can also be used to run games with OPL emulation. There is a patched version of SBEMUL available from SweetLow aka @LordOfMice which will support 16-bit digital sound (high DMA the same as low DMA).
 
-Source Code from [Microsoft's driver samples](https://github.com/microsoftarchive/msdn-code-gallery-microsoft/tree/master/Official%20Windows%20Driver%20Kit%20Sample/Windows%20Driver%20Kit%20(WDK)%208.1%20Samples/%5BC%2B%2B%5D-windows-driver-kit-81-cpp/WDK%208.1%20C%2B%2B%20Samples/AC97%20Driver%20Sample/C%2B%2B)
 
-and [BleskOS](https://github.com/VendelinSlezak/BleskOS/blob/master/source/drivers/sound/hda.c)
-used under MIT license.
+## Troubleshooting
 
-Code from FreeBSD adapted under BSD license, is credited at the top of the relevant files. 
-
-See also [Dogbert's open source CMI 8738 driver](https://codesite-archive.appspot.com/archive/p/cmediadrivers/).
-
-For build instructions, see the file [Building.md](BUILDING.md)
-
-The release build of the driver is in the buildfre\i386 folder, the debug build is in buildchk\i386.
-
-## If the driver will not start for you or has other issues here's how you can get a debug log:
-  
+### If the driver will not start for you or has other issues, here's how to obtain a debug log:  
 - Find and install Sysinternals Debug View. A version that works on Win98 is [here](https://www.digiater.nl/openvms/decus/vmslt00a/nt/dbgview.htm). 
-- Install the debug version of my driver by using the HDA.sys which is in the objchk\i386 folder. Copy this into C:\Windows\System32\Drivers if the driver was already installed 
+- Install the debug version of my driver by using the HDA.sys located in the src\objchk\i386 folder. Copy this into C:\Windows\System32\Drivers if the driver was already installed 
 - Disable the HD audio controller device in Device Manager
 - Restart
 - Open DebugView
@@ -86,6 +75,10 @@ The release build of the driver is in the buildfre\i386 folder, the debug build 
 - Save the log file from Debug View and post it to an issue or discussion thread here. 
 
 ## Contributing
+
+For build instructions, see the file [Building.md](BUILDING.md)
+
+The release build of the driver is in the src\objfre\i386 folder of the release archives, the debug build is in src\obkchk\i386.
 
 Testing and feedback from anyone who can run this driver on a variety of real hardware with a [kernel debugger](https://bikodbg.com/blog/2021/08/win98-ddk/) installed will be appreciated. 
 
@@ -97,6 +90,15 @@ Though the vast majority of the code in this project is human written, Generativ
 
 I do not intend to make this a "Vibe Coded" project; all bugs are the fault and responsibility of the humans that submit the code. If you open a pull request, please prove that you understand what you're adding.
 
-## License
+## Licensing
 
 This software is supplied under the MIT License with NO WARRANTY, express or implied. See the MIT LICENSE file for more information. For support, please file an issue on Github or refer to the complaints department of the Sirius Cybernetics Corporation. 
+
+Source Code from [Microsoft's driver samples](https://github.com/microsoftarchive/msdn-code-gallery-microsoft/tree/master/Official%20Windows%20Driver%20Kit%20Sample/Windows%20Driver%20Kit%20(WDK)%208.1%20Samples/%5BC%2B%2B%5D-windows-driver-kit-81-cpp/WDK%208.1%20C%2B%2B%20Samples/AC97%20Driver%20Sample/C%2B%2B)
+
+and [BleskOS](https://github.com/VendelinSlezak/BleskOS/blob/master/source/drivers/sound/hda.c)
+used under MIT license.
+
+Code from FreeBSD adapted under BSD license, is credited at the top of the relevant file (codec.cpp). 
+
+[Dogbert's open source CMI-8738 driver](https://codesite-archive.appspot.com/archive/p/cmediadrivers/) has also been used as a reference.

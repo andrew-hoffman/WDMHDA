@@ -5,16 +5,15 @@ This is a High Definition Audio aka Azalia codec and controller driver for retro
 [Releases](https://github.com/andrew-hoffman/WDMHDA/releases)
 [Issues tracker](https://github.com/andrew-hoffman/WDMHDA/issues)
 
-## OS Support
+## Supported Operating Systems
 
 |         **OS**         |   **Supported**  |                                        **Notes**                                        |
 |------------------------|------------------|-----------------------------------------------------------------------------------------|
 | Windows 3.x            | No               | Use SBEMU or Watler's World HDA driver instead                                          |
-| Windows NT 3.x         | No               | May work using [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm)          |
-| Windows NT 4.0         | No               | May work using [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm)          |
-| Windows 95             | No               | May work using [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm)          |
+| Windows NT 3.x, 4.0    | No               | May work using [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm)          |
+| Windows 95 all versions| No               | May work using [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm)          |
 | Windows 98 1st Edition | Yes *            | Known issues with sample rate and bit depth conversion                                  |
-| Windows 98se/Me        | Yes              | Limited to 16-bit audio and 96 khz sample rate                                          |
+| Windows 98se and Me    | Yes              | Limited to 16-bit audio and 96 khz sample rate                                          |
 | Windows 2000           | Yes              | Pre-SP3 limited to 16 bit audio                                                         |
 | Windows XP             | Yes              | Already has official HDA bus driver (KB888111)                                          |
 
@@ -31,20 +30,22 @@ Windows 9x may need to be patched to function at all on modern hardware and > 51
 ## Installation
 
 - Install HDA.inf with Device Manager on the HD Audio Controller device.
-  - On Windows 98se/Me the device is listed in "Other Devices" as **"PCI Card"** with class code **0403** (you can run `hwinfo /ui` to see the vendor /device info on unknown devices).
+  - On Windows 98se/Me the device is listed in "Other Devices" as **"PCI Card"** with class code **0403** (you can run `hwinfo /ui` to see the vendor /device info on unknown devices). After install it will be listed in "Multimedia Devices" as "HD Audio Controller (WDM)" or similar.
   - On Windows 2000/XP if you have the official KB888111 update installed, the audio controller will be listed in the "System Devices" section as **"Microsoft UAA Bus Device"** or similar. **Do not install on the HD Audio Codec device** (this will have a device ID string that starts with "HDAUDIO\") as this will not function.
 - If you get a dialog box saying "A file being copied is older than the file currently in use" for ksuser.dll and stream.sys, **Always keep the newer file.**
 - After first installation, wait a few  minutes to see if the speaker icon appears in the taskbar (the WDM audio components are installing and loading in the background). You must then restart for audio to work. If the Volume Control still does not appear after a restart, open the Multimedia control panel, click to select the "Show volume control on the taskbar" check box, then click OK and restart the computer again. If the WDM components will not install, try plugging in a USB audio device or see the workaround in issue #62 . 
 
-It is recommended but not strictly necessary to install DirectX 8.1 or newer after installing this driver as it contains some improvements to the kernel streaming components. You may also wish to install the WDM Audio Update from Microsoft, which are packages Q242937 and Q269601.
+It is recommended but not strictly necessary to install DirectX 8.1 or newer after installing this driver as it contains some improvements to the kernel streaming components. You may also wish to install the WDM Audio Update from Microsoft, which is hotfix packages Q242937 and Q269601 for Windows 98 and KB308883 for windows 2000 before SP3.
 
-For best sound quality: go to the Multimedia control panel, Click the Advanced Properties button for the Playback device, go to the Performance tab and set Sample Rate Conversion Quality to Best (all the way to the right). Audio Acceleration may be set as desired but there is no hardware EAX support. 
+### For best sound quality:
+Go to the Multimedia control panel, click the Advanced Properties button for the Playback device, go to the Performance tab and set Sample Rate Conversion Quality to Best (all the way to the right). Audio Acceleration may be set as desired but there is no hardware EAX support. 
 
-To allow playback of Redbook CD Audio, Digital CD Audio must be enabled:
-- On Windows 98SE: go to the Multimedia control panel, the CD Music tab, and check the box for "Enable digital CD audio for this CD-ROM Device"
-- On Windows Me/2000/XP: Go to the properties of your CD-ROM drive in Device Manager, the Properties tab, and check the box for "Enable digital CD audio for this CD-ROM Device"
+### To allow playback of Redbook CD Audio:
+- Windows 98SE: go to the Multimedia control panel, the CD Music tab, and check the box for "Enable digital CD audio for this CD-ROM Device"
+- Windows Me/2000/XP: Go to the properties of your CD-ROM drive in Device Manager, the Properties tab, and check the box for "Enable digital CD audio for this CD-ROM Device"
 
-Uninstallation: Remove the HD Audio Controller device in Device Manager, restart, then 
+### Uninstallation
+Remove the HD Audio Controller device in Device Manager and restart. You may then delete hda.inf in C:\Windows\Inf\Other and hda.sys in C:\Windows\System32\Drivers if desired but this is not required. 
 
 ## Current Limitations
 

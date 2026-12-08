@@ -2,11 +2,23 @@
 
 This is a High Definition Audio aka Azalia codec and controller driver for retro Windows OSes. It supports the motherboard onboard audio for Intel 915 and later chipsets as well as other manufacturers that conform to the HD Audio standard.
 
-It is designed for all versions of Windows with Windows Driver Model (WDM) support which is Windows 98(se)/Me, 2000 and XP.
+[Releases](https://github.com/andrew-hoffman/WDMHDA/releases)
+[Issues tracker](https://github.com/andrew-hoffman/WDMHDA/issues)
 
-The driver may load on Windows 98 First Edition but this is not supported due to known issues with sample rate and but depth conversion not working. Microsoft doesn't recommend the use of WDM audio drivers for this version of Windows. 
+## OS Support
 
-As Windows 2000/XP already has official HD Audio support through the KB888111 HDA Bus driver update, these versions of Windows will be supported but are not the intended primary target of this project.
+|         **OS**         |   **Supported**  |                                        **Notes**                                        |
+|------------------------|------------------|-----------------------------------------------------------------------------------------|
+| Windows 3.x            | No               | Use SBEMU or Watler's World HDA driver instead                                          |
+| Windows NT 3.x         | No               | May work using [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm)          |
+| Windows NT 4.0         | No               | May work using [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm)          |
+| Windows 95             | No               | May work using [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm)          |
+| Windows 98 1st Edition | Yes *            | Known issues with sample rate and bit depth conversion                                  |
+| Windows 98se/Me        | Yes              | Limited to 16-bit audio and 96 khz sample rate                                          |
+| Windows 2000           | Yes              | Pre-SP3 limited to 16 bit audio                                                         |
+| Windows XP             | Yes              | Already has official HDA bus driver (KB888111)                                          |
+
+## Hardware Support
 
 This driver is known to function well in VMware, VirtualBox, QEMU, and with Intel, Nvidia, AMD & VIA chipset HD Audio controllers and Realtek, VIA, IDT, and Analog Devices codecs. Creative Labs (CA0110 and CA0112 based devices only), Cirrus Logic and HDMI/Displayport Display Audio devices are not well supported yet.
 
@@ -32,6 +44,8 @@ To allow playback of Redbook CD Audio, Digital CD Audio must be enabled:
 - On Windows 98SE: go to the Multimedia control panel, the CD Music tab, and check the box for "Enable digital CD audio for this CD-ROM Device"
 - On Windows Me/2000/XP: Go to the properties of your CD-ROM drive in Device Manager, the Properties tab, and check the box for "Enable digital CD audio for this CD-ROM Device"
 
+Uninstallation: Remove the HD Audio Controller device in Device Manager, restart, then 
+
 ## Current Limitations
 
 - Only supports up to 16-bit stereo audio at 48khz sample rate by default. Formats up to 96khz 32-bit can be enabled by setting Registry keys for Windows 2000 and up. This is because 9x doesn't make the best choices about resampling.
@@ -55,7 +69,7 @@ Code from FreeBSD adapted under BSD license, is credited at the top of the relev
 
 See also [Dogbert's open source CMI 8738 driver](https://codesite-archive.appspot.com/archive/p/cmediadrivers/).
 
-For build instructions, see the file `Building.md`
+For build instructions, see the file [Building.md](BUILDING.md)
 
 The release build of the driver is in the buildfre\i386 folder, the debug build is in buildchk\i386.
 

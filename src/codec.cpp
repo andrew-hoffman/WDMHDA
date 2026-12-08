@@ -1482,6 +1482,20 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::ProgramDataFormat
 	DOUT (DBG_PRINT, ("[HDA_Codec::ProgramDataFormat]"));
 
 	if (InShutdown) return STATUS_UNSUCCESSFUL;
+	
+	//validate parameters
+	if ((Channels == 0) || (Channels > 2)) {
+			DOUT(DBG_PRINT, ("bad channels"));
+			return STATUS_UNSUCCESSFUL;
+		}
+		if ((BitDepth != 8) 
+			&& (BitDepth != 16)
+			&& (BitDepth != 20) 
+			&& (BitDepth != 24) 
+			&& (BitDepth != 32)) {
+			DOUT(DBG_PRINT, ("bad bit depth"));
+			return STATUS_UNSUCCESSFUL;
+		}
 
 	if (Input) {
 		if (in_paths.count == 0) {
@@ -1494,15 +1508,6 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::ProgramDataFormat
 
 		if (in_format == prev_input_data_format) {
 			return STATUS_SUCCESS;
-		}
-
-		if ((Channels == 0) || (Channels > 2)) {
-			DOUT(DBG_PRINT, ("bad channels (input)"));
-			return STATUS_UNSUCCESSFUL;
-		}
-		if ((BitDepth != 8) && (BitDepth != 16) && (BitDepth != 32)) {
-			DOUT(DBG_PRINT, ("bad bit depth (input)"));
-			return STATUS_UNSUCCESSFUL;
 		}
 
 		ULONG in_successes = 0;
@@ -1561,16 +1566,6 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::ProgramDataFormat
 	//to save on unneeded message traffic and avoid delays on system sound starts
 	if (format == prev_data_format){
 		return STATUS_SUCCESS;
-	}
-
-	//validate parameters
-	if((Channels == 0) || (Channels > 2)){
-		DOUT (DBG_PRINT, ("bad channels"));
-		return STATUS_UNSUCCESSFUL;
-	}
-	if( (BitDepth != 8) && (BitDepth != 16) && (BitDepth != 32)){
-		DOUT (DBG_PRINT, ("bad bit depth"));
-		return STATUS_UNSUCCESSFUL;
 	}
 
 	//set Audio Output nodes data format for all paths

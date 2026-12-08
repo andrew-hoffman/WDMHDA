@@ -255,7 +255,7 @@ ValidateFormat
 	// try to resample anything lower to the highest supported multiple
 	// native 8-11khz if even supported by the codec causes problems with buffering
 	//
-	// 8 and 16-bit formats only supported for now. TODO: add other bit depths
+	// Bit depths > 16 bit only supported on Win2k+ and with registry key set
 
     if  (   (Format->FormatSize >= sizeof(KSDATAFORMAT_WAVEFORMATEX))
         &&  IsEqualGUIDAligned(Format->MajorFormat,KSDATAFORMAT_TYPE_AUDIO)
@@ -269,7 +269,7 @@ ValidateFormat
         &&  (   (waveFormat->wBitsPerSample == 8) 
 				|| (waveFormat->wBitsPerSample == 16)
 				|| (Settings.allowHighDepth 
-					&& waveFormat->wBitsPerSample == 32) 
+					&& waveFormat->wBitsPerSample <= 32) 
             )
         &&  (   (waveFormat->nChannels == 1) ||
 				(waveFormat->nChannels == 2)
@@ -395,9 +395,7 @@ CMiniportWaveCyclicHDA::
  *****************************************************************************
  * Initialize-a the Miniport.
  */
-STDMETHODIMP
-CMiniportWaveCyclicHDA::
-Init
+STDMETHODIMP CMiniportWaveCyclicHDA::Init
 (
     IN      PUNKNOWN        UnknownAdapter,
     IN      PRESOURCELIST   ResourceList,
@@ -417,7 +415,6 @@ Init
     //
     Port = Port_;
     Port->AddRef();
-
 
     //
     // We want the IAdapterCommon interface on the adapter common object,
@@ -1226,18 +1223,11 @@ Init
 
 	// Program the initial format before computing notification chunk size so
 	// FormatSampleRate / FormatChannels / FormatBitDepth are populated.
-	ntStatus = SetFormat( DataFormat );
-	if (!NT_SUCCESS(ntStatus)) {
-		return ntStatus;
-	}
 
-	// Default to 10 ms notification interval in case SetNotificationFreq
-	// is not called before stream start.
-	ULONG framingSize = 0;
-	SetNotificationFreq(10, &framingSize);
+	ntStatus = SetFormat(DataFormat);
 
 	// Start jack polling on stream setup rather than during driver install
-	if (Miniport && Miniport->AdapterCommon) {
+	if (NT_SUCCESS(ntStatus) && Miniport && Miniport->AdapterCommon) {
 		Miniport->AdapterCommon->StartJackPolling();
 	}
 
@@ -1260,7 +1250,7 @@ SetNotificationFreq
 {
     PAGED_CODE();
 
-    _DbgPrintF(DEBUGLVL_VERBOSE,("[CMiniportWaveCyclicStreamHDA::SetNotificationFreq]"));
+    _DbgPrintF(DEBUGLVL_VERBOSE,("[CMiniportWaveCyclicStreamHDA::SetNotificationFreq] %d", Interval));
 
     Miniport->NotificationInterval = Interval;
 
@@ -1272,7 +1262,7 @@ SetNotificationFreq
 
 	ULONG target_chunk_bytes = FormatChannels * bytes_per_bit_depth
             * FormatSampleRate * Interval / 1000;
-	DOUT(DBG_ERROR, ("target chunk bytes %d", target_chunk_bytes));
+	DOUT(DBG_SYSINFO, ("target chunk bytes %d", target_chunk_bytes));
 
 	//write frame size to out pointer
 	//Portcls may (sometimes?) resize the buffer
@@ -1337,8 +1327,14 @@ SetFormat
 				waveFormat->nChannels));
 			
 			if (FormatDirty) {
-
+				
 				//set up the BDL
+				
+				//set notification frequency first if needed
+				if (!Miniport->NotificationInterval) {
+					ULONG framingSize = 0;
+					SetNotificationFreq(10, &framingSize);
+				}	
 
 				BdlEntries = Miniport->AdapterCommon->hda_setup_bdl(
 						DmaChannel,
@@ -1469,9 +1465,17 @@ CMiniportWaveCyclicStreamHDA::SetupStreamDescriptor()
 {
     PAGED_CODE();
 
+	_DbgPrintF(DEBUGLVL_VERBOSE,("[CMiniportWaveCyclicStreamHDA::SetupStreamDescriptor]"));
+
     if (StreamDescriptorValid) {
         return STATUS_SUCCESS;
     }
+
+	//set notification frequency if nothing ever set it yet somehow
+	if (!Miniport->NotificationInterval) {
+		ULONG framingSize = 0;
+		SetNotificationFreq(10, &framingSize);
+	}	
 
     // Rebuild the BDL if PortCls changed DmaChannel->BufferSize() or
     // NotificationInterval after SetFormat() ran in Init().
@@ -1555,10 +1559,12 @@ CMiniportWaveCyclicStreamHDA::SetState (IN KSSTATE NewState){
 		
 		case KSSTATE_STOP:
 			
+			//stream descriptor will be destroyed when the WaveCyclicStream is.
 			//StreamDescriptorValid = FALSE;
+
 			// don't need to silence if we already did that in Pause.
             //Silence(DmaChannel->SystemAddress(), DmaChannel->BufferSize());
-			//stream descriptor will be destroyed when the WaveCyclicStream is.
+			
 
             break;
 
@@ -1628,17 +1634,22 @@ CMiniportWaveCyclicStreamHDA::SetState (IN KSSTATE NewState){
 
         case KSSTATE_RUN: 
 			
-			// Pause -> Run
+			if (State == KSSTATE_PAUSE) {
+				// Pause -> Run
 
-			// create stream descriptor
-			// if it was invalidated by a change while in Pause
-			ntStatus = SetupStreamDescriptor();
-            if (!NT_SUCCESS(ntStatus)) {
-                break;
-            }
+				// create stream descriptor
+				// if it was invalidated by a change while in Pause
+				ntStatus = SetupStreamDescriptor();
+				if (!NT_SUCCESS(ntStatus)) {
+				    break;
+				}
 
-			// Start DMA.
-			Miniport->AdapterCommon->hda_start_sound(isCapture);
+				// Start DMA.
+				Miniport->AdapterCommon->hda_start_sound(isCapture);
+
+			}
+
+			//do nothing if it was already in Run
                       
             break;
     }

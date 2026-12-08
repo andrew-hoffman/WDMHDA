@@ -2427,7 +2427,11 @@ STDMETHODIMP_(NTSTATUS) CAdapterCommon::ProgramDataFormat
 		DOUT (DBG_PRINT, ("bad channels"));
 		return STATUS_UNSUCCESSFUL;
 	}
-	if( (BitDepth != 8) && (BitDepth != 16) && (BitDepth != 32)){
+	if( (BitDepth != 8) 
+		&& (BitDepth != 16) 
+		&& (BitDepth != 20) 
+		&& (BitDepth != 24) 
+		&& (BitDepth != 32)){
 		DOUT (DBG_PRINT, ("bad bit depth"));
 		return STATUS_UNSUCCESSFUL;
 	}
@@ -3031,6 +3035,15 @@ STDMETHODIMP_(USHORT) CAdapterCommon::hda_setup_bdl(
 		return 0;
 	}
 
+	//round up bit depth to nearest frame size
+	if (bit_depth <= 8) bit_depth = 8;
+	else if (bit_depth <= 16) bit_depth = 16;
+	else if (bit_depth <= 32) bit_depth = 32;
+	else {
+		DOUT (DBG_ERROR, ("bit depth too high"));
+		return 0;
+	}
+
     ULONG bytes_per_frame = 0;
     ULONG bytes_per_sec = 0;
     ULONG target_chunk_bytes = 0;
@@ -3064,7 +3077,7 @@ STDMETHODIMP_(USHORT) CAdapterCommon::hda_setup_bdl(
         aligned_chunk_bytes -= (aligned_chunk_bytes % bytes_per_frame);
     }
 
-    // Fallback safeguard: if 10ms is tiny, enforce at least cache line size
+    // Fallback safeguard: enforce at least cache line size
     if (aligned_chunk_bytes < HDA_ALIGNMENT_REQUIREMENT) {
         aligned_chunk_bytes = HDA_ALIGNMENT_REQUIREMENT;
         // Align up to frame boundary if necessary
@@ -3123,7 +3136,8 @@ STDMETHODIMP_(USHORT) CAdapterCommon::hda_setup_bdl(
     return entry_count;
 }
 
-inline STDMETHODIMP_(USHORT) CAdapterCommon::hda_return_sound_data_format(ULONG sample_rate, ULONG channels, ULONG bits_per_sample) {
+inline STDMETHODIMP_(USHORT) CAdapterCommon::hda_return_sound_data_format
+(ULONG sample_rate, ULONG channels, ULONG bits_per_sample) {
  USHORT data_format = 0;
 
  //channels
@@ -3327,6 +3341,7 @@ STDMETHODIMP_(void) CAdapterCommon::JackPollDpcRoutine(
 	
 	//IoQueueWorkItem is missing from Win98
 	//so we must use ExQueueWorkItem which isn't safe if the device unloads under it
+	//this is one reason PortCls is NOT safe for USB
 	ExQueueWorkItem(&self->JackPollWorkItem, DelayedWorkQueue);
 }
 
@@ -3364,7 +3379,7 @@ STDMETHODIMP_(NTSTATUS) CAdapterCommon::StartJackPolling()
 
     KeSetTimerEx(&JackPollTimer, due, 250, &JackPollDpc);
 
-    DbgPrint("Headphone Jack Polling Started\n");
+    DOUT(DBG_SYSINFO,("Headphone Jack Polling Started"));
 	return STATUS_SUCCESS;
 }
 
@@ -3383,7 +3398,7 @@ STDMETHODIMP_(VOID) CAdapterCommon::StopJackPolling()
 
     NTSTATUS st = KeWaitForSingleObject(&JackPollWorkerIdleEvent, Executive, KernelMode, FALSE, &timeout);
 
-    DbgPrint("WDMHDA: HP polling STOP (wasSet=%lu wait=0x%08lX)\n", wasSet ? 1UL : 0UL, st);
+    DOUT(DBG_SYSINFO, ("WDMHDA: HP polling STOP (wasSet=%lu wait=0x%08lX)", wasSet ? 1UL : 0UL, st));
 
 	//delete the work queue item??
 }

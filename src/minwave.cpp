@@ -235,8 +235,6 @@ ValidateFormat
     ASSERT(Format);
 
     _DbgPrintF(DEBUGLVL_VERBOSE,("[CMiniportWaveCyclicHDA::ValidateFormat]"));
-	//_DbgPrintF(DEBUGLVL_VERBOSE,("rate %d, depth %d",
-	//	Registry::allowHighRate, Settings.allowHighDepth));
     NTSTATUS ntStatus;
 
     //
@@ -284,10 +282,13 @@ ValidateFormat
         )
     {
         ntStatus = STATUS_SUCCESS;
-
+		
+		//TODO: this doesn't know the differnce between input and output rates
 		if (AdapterCommon->hda_is_supported_sample_rate(waveFormat->nSamplesPerSec)) {
 			ntStatus = STATUS_SUCCESS;
 		} else {
+			_DbgPrintF(DEBUGLVL_VERBOSE, 
+				("Codec rejected rate %d", waveFormat->nSamplesPerSec));
 			ntStatus = STATUS_UNSUCCESSFUL;
 		}
 
@@ -1384,35 +1385,30 @@ SetFormat
  *****************************************************************************
  * Gets the current stream position from the hardware.
  */
-STDMETHODIMP
-CMiniportWaveCyclicStreamHDA::
-GetPosition
-(
-    OUT     PULONG  Position
-)
-{
+STDMETHODIMP CMiniportWaveCyclicStreamHDA::GetPosition (OUT PULONG Position) {
+
     // Not PAGED_CODE().  May be called at dispatch level.
 
-	ASSERT(Position);
+	if (!Position || !DmaChannel || !Miniport->AdapterCommon){
+		return STATUS_INVALID_PARAMETER;
+	}
+	
+	ULONG bufferSize = DmaChannel->BufferSize();
+	ULONG pos = Miniport->AdapterCommon->hda_get_actual_stream_position(isCapture);
 
-    if (DmaChannel) {
-		if (State == KSSTATE_RUN) {
-			//bias the stream position forward when in Run mode
-			//to account for the DMA engine block size and the codec's buffer.
-			//or don't? may be causing a wraparound problem starting short sounds in the last ~4k of the buffer
-			*Position = (Miniport->AdapterCommon->hda_get_actual_stream_position( isCapture ) //+ 128 + 16 
-				) % DmaChannel->BufferSize()
-				; 
-		}
-		else {
-			*Position = Miniport->AdapterCommon->hda_get_actual_stream_position( isCapture )
-				% DmaChannel->BufferSize()
-				;
-		}
-    }
-    else {
-        *Position = 0;
-    }
+	if (bufferSize == 0) {
+		//something has gone terribly wrong
+		*Position = 0;
+	} else if (State == KSSTATE_RUN) {
+		//bias the stream position forward when in Run mode
+		//to account for the DMA engine block size and the codec's buffer.
+		//or don't? may be causing a wraparound problem starting short sounds
+		//in the last ~4k of the buffer
+
+		*Position = (pos /* + 128 + 16 */) % bufferSize;
+	} else {
+		*Position = pos	% bufferSize;
+	}
 
    return STATUS_SUCCESS;
 }
@@ -1438,7 +1434,8 @@ Return:
 --*/
 
 {   
-	_DbgPrintF(DEBUGLVL_VERBOSE,("[CMiniportWaveCyclicStreamHDA::NormalizePhysicalPosition] %d", PhysicalPosition));
+	_DbgPrintF(DEBUGLVL_VERBOSE,(
+		"[CMiniportWaveCyclicStreamHDA::NormalizePhysicalPosition] %d", PhysicalPosition));
 
 	ULONG bytes_per_bit_depth = ((FormatBitDepth <= 8) ? 1 
 		: (FormatBitDepth <= 16) ? 2 
@@ -1579,9 +1576,9 @@ CMiniportWaveCyclicStreamHDA::SetState (IN KSSTATE NewState){
 				//Run -> Pause 
 
                 ULONG bufferSize = DmaChannel->BufferSize();
-                ULONG position = bufferSize ?
-                        (Miniport->AdapterCommon->hda_get_actual_stream_position( isCapture ) % bufferSize) :
-                        0;
+				ULONG pos = Miniport->AdapterCommon->hda_get_actual_stream_position(isCapture);
+
+				ULONG position = bufferSize ? (pos % bufferSize) : 0 ;
 
                 // If playback pauses with the hardware pointer in the
                 // final 20% of the cyclic buffer, reset the stream and
@@ -1589,8 +1586,8 @@ CMiniportWaveCyclicStreamHDA::SetState (IN KSSTATE NewState){
                 // entering Pause keeps the later transition back to Run
                 // lightweight enough for short system sounds.
 
-                BOOLEAN recreateDescriptor = (!StreamDescriptorValid ||
-						(position >= (bufferSize - (bufferSize / 5))));
+                BOOLEAN recreateDescriptor =
+					(!StreamDescriptorValid || (position >= (bufferSize - (bufferSize / 5))));
                 
                 if (recreateDescriptor) {
 					

@@ -174,17 +174,20 @@ static ULONG hda_lookup_codec_quirks
 
 	for (ULONG i = 0; quirk_table[i].codec_id != 0; ++i) {
 
-		BOOLEAN match_codec		 = (codec_id     == quirk_table[i].codec_id 
-								|| HDA_MATCH_ALL == quirk_table[i].codec_id
-								   );
+		BOOLEAN match_codec = 
+		(	codec_id      == quirk_table[i].codec_id 
+		 || HDA_MATCH_ALL == quirk_table[i].codec_id
+		);
 
-		BOOLEAN match_subsystem  = (subsystem_id == quirk_table[i].subsystem_id 
-								|| HDA_MATCH_ALL == quirk_table[i].subsystem_id
-								   );
+		BOOLEAN match_subsystem =
+		(   subsystem_id  == quirk_table[i].subsystem_id 		
+		 || HDA_MATCH_ALL == quirk_table[i].subsystem_id
+		);
 
-		BOOLEAN match_controller = (controller_subsystem_id == quirk_table[i].controller_subsystem_id
-								|| HDA_MATCH_ALL            == quirk_table[i].controller_subsystem_id
-								   );
+		BOOLEAN match_controller = 
+		(	   controller_subsystem_id == quirk_table[i].controller_subsystem_id
+			|| HDA_MATCH_ALL           == quirk_table[i].controller_subsystem_id
+		);
 
 		if (match_codec && match_subsystem && match_controller) {
 			//apply codec quirks from list
@@ -204,7 +207,8 @@ static ULONG hda_lookup_codec_quirks
  *****************************************************************************
  * Constructor - Initializes a codec object
  */
-HDA_Codec::HDA_Codec(BOOLEAN spdif, BOOLEAN altOut, UCHAR address, ULONG pci_sid, IAdapterCommon* adapter)
+HDA_Codec::HDA_Codec
+(BOOLEAN spdif, BOOLEAN altOut, UCHAR address, ULONG pci_sid, IAdapterCommon* adapter)
     : pAdapter(adapter),
       codec_address(address),
       useSpdif(spdif),
@@ -850,7 +854,8 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 		for (idx = 0; idx < mixer_conn_count; idx++) {
 			if (hda_get_node_connection_entries(analog_mixer_node_number, idx) == pin_cd_node_number) {
 				analog_cd_mixer_index = idx;
-				DbgPrint("\nAnalog CD input found on mixer 0x%x (conn idx %d)", analog_mixer_node_number, idx);
+				DbgPrint("\nAnalog CD input found on mixer 0x%x (conn idx %d)", 
+					analog_mixer_node_number, idx);
 				break;
 			}
 		}
@@ -880,7 +885,9 @@ STDMETHODIMP_(UCHAR) HDA_Codec::hda_get_node_type (ULONG node){
 	return (UCHAR) ((hda_send_verb(node, 0xF00, 0x09) >> 20) & 0xF);
 }
 
-STDMETHODIMP_(ULONG) HDA_Codec::hda_get_node_connection_entries (ULONG node, ULONG connection_entries_number) {
+STDMETHODIMP_(ULONG) HDA_Codec::hda_get_node_connection_entries
+(ULONG node, ULONG connection_entries_number)
+{
 	PAGED_CODE ();
 	//read connection capabilities
 	ULONG connection_list_capabilities = hda_send_verb(node, 0xF00, 0x0E);
@@ -892,15 +899,19 @@ STDMETHODIMP_(ULONG) HDA_Codec::hda_get_node_connection_entries (ULONG node, ULO
 
 	//return number of connected node
 	if((connection_list_capabilities & 0x80) == 0x00) { //short form
-		return ((hda_send_verb(node, 0xF02, ((connection_entries_number/4)*4)) >> ((connection_entries_number%4)*8)) & 0xFF);
+		return ((hda_send_verb(node, 0xF02, 
+			((connection_entries_number/4)*4)) >> ((connection_entries_number%4)*8)) & 0xFF);
 	}
 	else { //long form
-		return ((hda_send_verb(node, 0xF02, ((connection_entries_number/2)*2)) >> ((connection_entries_number%2)*16)) & 0xFFFF);
+		return ((hda_send_verb(node, 0xF02, 
+			((connection_entries_number/2)*2)) >> ((connection_entries_number%2)*16)) & 0xFFFF);
 	}
 }
 
 //Initialize an output pin widget, then everything else in its path
-STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_output_pin ( ULONG pin_node_number, HDA_NODE_PATH& path) {
+STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_output_pin
+( ULONG pin_node_number, HDA_NODE_PATH& path)
+{
     PAGED_CODE ();
 
     NTSTATUS ntStatus = STATUS_SUCCESS;
@@ -1004,7 +1015,9 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_output_pin ( ULONG pin_node_nu
 
 	hda_send_verb(pin_node_number, 0x701, connection_index);
 	ULONG first_connected_node_number = hda_get_node_connection_entries(pin_node_number, connection_index);
-	ULONG type_of_first_connected_node = hda_get_node_type(first_connected_node_number); //get type of first node
+
+	ULONG type_of_first_connected_node = hda_get_node_type(first_connected_node_number);
+
 	if(type_of_first_connected_node==HDA_WIDGET_AUDIO_OUTPUT) {
 		hda_initialize_audio_output(first_connected_node_number, path);
 	}
@@ -1073,7 +1086,11 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_output(ULONG output_node_num
 		audio_output_amp_capabilities = afg_node_output_amp_capabilities;
 	}
 	if(audio_output_amp_capabilities != 0) {
-		hda_set_node_gain(output_node_number, HDA_OUTPUT_NODE, audio_output_amp_capabilities, 250, 3, FALSE);
+		hda_set_node_gain(
+			output_node_number, 
+			HDA_OUTPUT_NODE, 
+			audio_output_amp_capabilities, 
+			250, 3, FALSE);
 		//we will control volume by Audio Output node
 		path.output_amp_node_number = output_node_number;
 		path.output_amp_node_capabilities = audio_output_amp_capabilities;
@@ -1107,7 +1124,9 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_output(ULONG output_node_num
 	DOUT (DBG_PRINT, ("Volume capabilities: 0x%x", path.output_amp_node_capabilities));
 }
 
-STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_mixer(ULONG audio_mixer_node_number, HDA_NODE_PATH& path) {
+STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_mixer
+(ULONG audio_mixer_node_number, HDA_NODE_PATH& path)
+{
 	PAGED_CODE ();
 	if(length_of_node_path>=10) {
 		DOUT (DBG_PRINT,("HDA CODEC ERROR: node connection path too long"));
@@ -1115,7 +1134,7 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_mixer(ULONG audio_mixer_node
 	}
 	DOUT (DBG_PRINT,("Initializing Audio Mixer 0x%x", audio_mixer_node_number));
 
-	if(isRealtek){
+	if (isRealtek) {
 		//set 16-bit stereo format before turning on power so it sticks
 		hda_send_verb(audio_mixer_node_number, 0x200, 0x11);
 		//turn on power for Audio Mixer
@@ -1138,14 +1157,18 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_mixer(ULONG audio_mixer_node
 	if (audio_mixer_amp_capabilities == 0 && (mixer_caps & 0x04) != 0 && (mixer_caps & 0x08) == 0) {
 		audio_mixer_amp_capabilities = afg_node_output_amp_capabilities;
 	}
-	if(audio_mixer_amp_capabilities != 0) {
-		hda_set_node_gain(audio_mixer_node_number, HDA_OUTPUT_NODE, audio_mixer_amp_capabilities, 250, 3, FALSE);
+	if (audio_mixer_amp_capabilities != 0) {
+		hda_set_node_gain(
+			audio_mixer_node_number,
+			HDA_OUTPUT_NODE,
+			audio_mixer_amp_capabilities,
+			250, 3, FALSE);
 		//we will control volume by Audio Mixer node
 		path.output_amp_node_number = audio_mixer_node_number;
 		path.output_amp_node_capabilities = audio_mixer_amp_capabilities;
 	}
 	
-	if(path.mute_amp_node_number == 0 &&
+	if (path.mute_amp_node_number == 0 &&
 		(audio_mixer_amp_capabilities & 0x80000000UL) != 0) {
 		path.mute_amp_node_number = audio_mixer_node_number;
 		path.mute_amp_node_capabilities = audio_mixer_amp_capabilities;
@@ -1160,7 +1183,7 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_mixer(ULONG audio_mixer_node
 		ULONG cand = hda_get_node_connection_entries(audio_mixer_node_number, ci);
 		ULONG cand_type = hda_get_node_type(cand);
 		if (cand_type == HDA_WIDGET_AUDIO_OUTPUT ||
-			cand_type == HDA_WIDGET_AUDIO_MIXER ||
+			cand_type == HDA_WIDGET_AUDIO_MIXER  ||
 			cand_type == HDA_WIDGET_AUDIO_SELECTOR) {
 			conn_idx = ci;
 			first_connected_node_number = cand;
@@ -1196,7 +1219,9 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_mixer(ULONG audio_mixer_node
 	}
 }
 
-STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_selector(ULONG audio_selector_node_number, HDA_NODE_PATH& path) {
+STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_selector
+(ULONG audio_selector_node_number, HDA_NODE_PATH& path)
+{
 	PAGED_CODE ();
 	if(length_of_node_path >= 10) {
 		DOUT (DBG_PRINT,("HDA ERROR: too long path"));
@@ -1229,7 +1254,11 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_selector(ULONG audio_selecto
 		audio_selector_amp_capabilities = afg_node_output_amp_capabilities;
 	}
 	if(audio_selector_amp_capabilities != 0) {
-		hda_set_node_gain(audio_selector_node_number, HDA_OUTPUT_NODE, audio_selector_amp_capabilities, 250, 3, FALSE);
+		hda_set_node_gain(
+			audio_selector_node_number,
+			HDA_OUTPUT_NODE,
+			audio_selector_amp_capabilities,
+			250, 3, FALSE);
 		//we will control volume by Audio Selector node
 		path.output_amp_node_number = audio_selector_node_number;
 		path.output_amp_node_capabilities = audio_selector_amp_capabilities;
@@ -1709,7 +1738,8 @@ STDMETHODIMP_(void) HDA_Codec::hda_check_headphone_connection_change(void) {
 	}
 
 	BOOLEAN headphone_present = hda_is_headphone_connected();
-	BOOLEAN dock_present = (codec_quirks & HDA_QUIRK_ALC292_DELL_M4800) && IsDockLineoutPresent();
+	BOOLEAN dock_present = (codec_quirks & HDA_QUIRK_ALC292_DELL_M4800)
+							&& IsDockLineoutPresent();
 	HDA_OUTPUT_MODE desired_mode = HDA_OUTPUT_MODE_SPEAKER;
 
 	if (headphone_present)
@@ -1804,7 +1834,8 @@ STDMETHODIMP_(UCHAR) HDA_Codec::hda_is_supported_channel_size(UCHAR size) {
 
 STDMETHODIMP_(UCHAR) HDA_Codec::hda_is_supported_sample_rate(ULONG sample_rate) {
 	//sample rate bits in order of spec
-	ULONG sample_rates[11] = {8000, 11025, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000};
+	ULONG sample_rates[11] = 
+	{8000, 11025, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000};
 	ULONG mask=0x0000001;
 
 	ULONG caps = 0x7ff; //i don't think win98 will actually ask for anything > 96khz though
@@ -1817,16 +1848,16 @@ STDMETHODIMP_(UCHAR) HDA_Codec::hda_is_supported_sample_rate(ULONG sample_rate) 
 	if (!afg_node_sample_capabilities){
 		    DOUT (DBG_SYSINFO, ("AFG node reports no sample rates supported"));
 			//VIA codecs report 0 here, must defer to the pin sample rate support
-	} else {
-		caps &= afg_node_sample_capabilities;
-	}
+	} 
 	
 	//find the union of capabilities of all connected output paths
 	for (ULONG i = 0; i < out_paths.count; ++i){
 		ULONG node_caps = out_paths.paths[i].audio_output_node_sample_capabilities;
 		if (node_caps){
-			//DOUT(DBG_ERROR, ("path %d caps %X", i, node_caps));
+			//DOUT(DBG_SYSINFO, ("path %d caps %X", i, node_caps));
 			caps &= node_caps;
+		} else {
+			caps &= afg_node_sample_capabilities;
 		}
 	}
 
@@ -1854,11 +1885,14 @@ STDMETHODIMP_(UCHAR) HDA_Codec::hda_is_supported_sample_rate(ULONG sample_rate) 
 }
 
 
-STDMETHODIMP_(void) HDA_Codec::hda_set_gain(BOOLEAN isInput, ULONG pathType, ULONG gain, UCHAR ch, BOOLEAN mute) {
+STDMETHODIMP_(void) HDA_Codec::hda_set_gain
+(BOOLEAN isInput, ULONG pathType, ULONG gain, UCHAR ch, BOOLEAN mute)
+{
 
 	if (InShutdown) return;
 
 	if (!isInput) {
+		//Output Gain
 		//Set volume on the selected gain amp and mute on a separate mute-capable
 		//amp when the codec path uses different widgets for those controls.
 		for (ULONG i = 0; i < out_paths.count; ++i){
@@ -2023,7 +2057,9 @@ STDMETHODIMP_(void) HDA_Codec::hda_set_analog_cd_passthrough(BOOLEAN enable, UCH
 	}
 }
 
-STDMETHODIMP_(void) HDA_Codec::hda_set_node_gain(ULONG node, ULONG node_type, ULONG capabilities, ULONG gain, UCHAR ch, BOOLEAN mute, UCHAR index) {
+STDMETHODIMP_(void) HDA_Codec::hda_set_node_gain
+(ULONG node, ULONG node_type, ULONG capabilities, ULONG gain, UCHAR ch, BOOLEAN mute, UCHAR index)
+{
 	
 	if (InShutdown || node == 0 || capabilities == 0) return;
 	
@@ -2154,7 +2190,8 @@ STDMETHODIMP_(BOOLEAN) HDA_Codec::hda_is_headphone_connected ( void ) {
 
 	for (ULONG i = 0; i < headphone_count; ++i) {
 		hda_send_verb(headphone_nodes[i], 0x709, 0x00);
-		BOOLEAN sense = (hda_send_verb(headphone_nodes[i], 0xF09, 0x00) & 0x80000000) == 0x80000000;
+		BOOLEAN sense = 
+			(hda_send_verb(headphone_nodes[i], 0xF09, 0x00) & 0x80000000) == 0x80000000;
 		if (codec_quirks & HDAA_QUIRK_SENSEINV) {
 			sense = !sense;
 		}
@@ -2166,7 +2203,9 @@ STDMETHODIMP_(BOOLEAN) HDA_Codec::hda_is_headphone_connected ( void ) {
 }
 
 
-inline STDMETHODIMP_(USHORT) HDA_Codec::hda_return_sound_data_format(ULONG sample_rate, ULONG channels, ULONG bits_per_sample) {
+inline STDMETHODIMP_(USHORT) HDA_Codec::hda_return_sound_data_format
+(ULONG sample_rate, ULONG channels, ULONG bits_per_sample)
+{
 	USHORT data_format = 0;
 
 	//channels

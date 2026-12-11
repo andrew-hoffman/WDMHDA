@@ -17,11 +17,15 @@ This project is a High Definition Audio aka Azalia codec and controller driver f
 | Windows 2000           | Yes              | Pre-SP3 limited to 16 bit audio                                                         |
 | Windows XP             | Yes              | Already has official HDA bus driver (KB888111)                                          |
 
-## Hardware Support
+## Supported Hardware
 
-This driver is known to function well in VMware, VirtualBox, and QEMU, and with Intel, Nvidia, AMD & VIA chipset HD Audio controllers and Realtek, VIA, IDT, and Analog Devices codecs. Creative Labs (CA0110 and CA0112 based devices only), Cirrus Logic and HDMI/Displayport Display Audio devices are supported experimentally.
+This driver should generally function well in VMware, VirtualBox, and QEMU; with Intel, Nvidia, AMD & VIA chipset HD Audio controllers; and with Realtek, VIA, IDT, and Analog Devices HDA Codecs. There is experimental support for a few Creative Labs X-Fi cards which support the UAA spec (CA0110 and CA0112 based devices only). Because the HD Audio spec covers 22 years worth of devices, compatibility cannot be guaranteed. 
 
-This driver is dependent on the BIOS Pin Configuration defaults for selecting a sensible combination of outputs and there are no overrides yet for buggy BIOSes. You may experience failure to load, complete silence, garbled or glitchy audio, possibly horrible screeching and popping noises or static.
+Audio over HDMI and DisplayPort is supported on Intel platforms through 9th Gen with any graphics driver, and on select AMD integrated and discrete GPUs with [Velocity9x](https://velocitydrivers.org/) drivers version 1.3.0 and newer.
+
+Platforms which do not provide a legacy IRQ to the HD Audio controller but need Message Signaled Interrupts (MSI) are not supported yet. Intel Atom SoC platforms with Smart Sound Technology (SST) only that have no HD Audio fallback will not be supported. AC'97 and the rest of the Creative X-Fi cards are out of scope for this project. 
+
+This driver is dependent on the BIOS Pin Configuration defaults for selecting the correct output paths and there are no overrides yet for buggy BIOSes. You may experience failure to load, complete silence, garbled or glitchy audio, possibly horrible screeching and popping noises or static.
 
 If you want to use this software in some kind of business critical production application, I would highly recommend using a Sound Blaster Live, CMI8738 or any $2 USB Audio dongle instead. (Seriously, almost all of the cheapest USB Audio 1.0 class adapters work perfectly in 98se/Me.)
 

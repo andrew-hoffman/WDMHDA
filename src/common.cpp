@@ -376,6 +376,7 @@ public:
 
 	STDMETHODIMP_(void)		hda_check_headphone_connection_change(void);
 	STDMETHODIMP_(UCHAR)	hda_is_supported_sample_rate(ULONG sample_rate);
+	STDMETHODIMP_(void)		hda_get_supported_formats(BOOLEAN isInput, PHDA_FORMAT_LIST pFormats);
 	STDMETHODIMP_(void)		hda_enable_pin_output(ULONG codec, ULONG pin_node);
 	STDMETHODIMP_(void)		hda_disable_pin_output(ULONG codec, ULONG pin_node);
 	STDMETHODIMP_(NTSTATUS)	hda_setup_stream_descriptor(
@@ -1903,6 +1904,45 @@ STDMETHODIMP_(UCHAR) CAdapterCommon::hda_is_supported_sample_rate(ULONG sample_r
 		}
 	}
 	return TRUE;
+}
+
+// Return the intersected supported PCM format list across active codecs.
+STDMETHODIMP_(void) CAdapterCommon::hda_get_supported_formats(BOOLEAN isInput, PHDA_FORMAT_LIST pFormats) {
+	if (!pFormats) {
+		return;
+	}
+	if (codecCount == 0) {
+		HDA_Codec::BuildFormatListFromCaps(0, pFormats);
+		return;
+	}
+
+	ULONG combined_rate_mask = 0x7FF;
+	ULONG combined_depth_mask = 0x1F0000;
+	BOOLEAN any_codec = FALSE;
+
+	for (int i = 0; i < codecCount; i++) {
+		if (pCodecs[i] == NULL) {
+			continue;
+		}
+		// For input, only intersect codecs that actually have input paths
+		// (e.g. skip HDMI-only codecs that have no ADC).
+		if (isInput && pCodecs[i]->hda_get_sample_capabilities(TRUE) == 0) {
+			continue;
+		}
+		HDA_FORMAT_LIST codec_fmt;
+		pCodecs[i]->hda_get_supported_formats(isInput, &codec_fmt);
+		combined_rate_mask  &= codec_fmt.sample_rate_mask;
+		combined_depth_mask &= codec_fmt.bit_depth_mask;
+		any_codec = TRUE;
+	}
+
+	if (!any_codec && isInput) {
+		// No codec reported input paths; fall back to output capabilities
+		hda_get_supported_formats(FALSE, pFormats);
+		return;
+	}
+
+	HDA_Codec::BuildFormatListFromCaps(combined_rate_mask | combined_depth_mask, pFormats);
 }
 
 

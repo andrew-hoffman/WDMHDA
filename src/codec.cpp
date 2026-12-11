@@ -425,11 +425,17 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 	ULONG pin_lineout_seq0_count = 0;
 	ULONG pin_digital_nodes[MAX_OUTPUT_PATHS];
 	ULONG pin_digital_count = 0;
-	ULONG pin_mic_in_node_number = 0;
-	ULONG pin_line_in_node_number = 0;
+	ULONG pin_mic_in_nodes[MAX_INPUT_PATHS];
+	ULONG pin_mic_in_count = 0;
+	ULONG pin_mic_in_seq0_count = 0;
+	ULONG pin_line_in_nodes[MAX_INPUT_PATHS];
+	ULONG pin_line_in_count = 0;
+	ULONG pin_line_in_seq0_count = 0;
 	ULONG pin_cd_in_node_number = 0;
 	ULONG adc_nodes[MAX_INPUT_PATHS * 4];
 	ULONG adc_count = 0;
+	RtlZeroMemory(pin_mic_in_nodes, sizeof(pin_mic_in_nodes));
+	RtlZeroMemory(pin_line_in_nodes, sizeof(pin_line_in_nodes));
 	RtlZeroMemory(adc_nodes, sizeof(adc_nodes));
 
 	RtlZeroMemory(pin_speaker_nodes, sizeof(pin_speaker_nodes));
@@ -694,15 +700,33 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 				DbgPrint( ("Modem Handset Side"));
 			} else if(pin_node_type == HDA_PIN_LINE_IN) {
 				DbgPrint( ("Line In"));
-				if (pin_line_in_node_number == 0 || pin_sequence == 0) {
-					pin_line_in_node_number = node;
+				if (pin_line_in_count < MAX_INPUT_PATHS) {
+					// Prefer sequence 0 pins first in discovery order
+					if (pin_sequence == 0) {
+						for (ULONG shift = pin_line_in_count; shift > pin_line_in_seq0_count; --shift) {
+							pin_line_in_nodes[shift] = pin_line_in_nodes[shift - 1];
+						}
+						pin_line_in_nodes[pin_line_in_seq0_count++] = node;
+						pin_line_in_count++;
+					} else {
+						pin_line_in_nodes[pin_line_in_count++] = node;
+					}
 				}
 			} else if(pin_node_type == HDA_PIN_AUX) {
 				DbgPrint( ("AUX"));
 			} else if(pin_node_type == HDA_PIN_MIC_IN) {
 				DbgPrint( ("Mic In"));
-				if (pin_mic_in_node_number == 0 || pin_sequence == 0) {
-					pin_mic_in_node_number = node;
+				if (pin_mic_in_count < MAX_INPUT_PATHS) {
+					// Prefer sequence 0 pins first in discovery order
+					if (pin_sequence == 0) {
+						for (ULONG shift = pin_mic_in_count; shift > pin_mic_in_seq0_count; --shift) {
+							pin_mic_in_nodes[shift] = pin_mic_in_nodes[shift - 1];
+						}
+						pin_mic_in_nodes[pin_mic_in_seq0_count++] = node;
+						pin_mic_in_count++;
+					} else {
+						pin_mic_in_nodes[pin_mic_in_count++] = node;
+					}
 				}
 			} else if(pin_node_type == HDA_PIN_TELEPHONY) {
 				DbgPrint( ("Telephony"));
@@ -814,27 +838,33 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 			DbgPrint("Only Digital outputs");
 	}
 
-	// Initialize input PINs
+	// Initialize input PINs.
+	// Try each candidate pin of a given type (seq-0 first) until one
+	// successfully resolves an upstream path from an ADC.
 	HDA_INPUT_PATH in_path;
+	BOOLEAN has_mic_in = FALSE;
 	DbgPrint( ("\n Init these input PINs: \n"));
 
-	if (pin_mic_in_node_number != 0) {
+	for (idx = 0; idx < pin_mic_in_count; idx++) {
 		DbgPrint("\nMic In input ");
 		RtlZeroMemory(&in_path, sizeof(HDA_INPUT_PATH));
-		if (NT_SUCCESS(hda_initialize_input_pin(pin_mic_in_node_number, adc_nodes, adc_count, in_path))) {
+		if (NT_SUCCESS(hda_initialize_input_pin(pin_mic_in_nodes[idx], adc_nodes, adc_count, in_path))) {
 			if (in_paths.count < MAX_INPUT_PATHS) {
 				in_paths.paths[in_paths.count++] = in_path;
+				has_mic_in = TRUE;
 			}
+			break;
 		}
 	}
 
-	if (pin_line_in_node_number != 0) {
+	for (idx = 0; idx < pin_line_in_count; idx++) {
 		DbgPrint("\nLine In input ");
 		RtlZeroMemory(&in_path, sizeof(HDA_INPUT_PATH));
-		if (NT_SUCCESS(hda_initialize_input_pin(pin_line_in_node_number, adc_nodes, adc_count, in_path))) {
+		if (NT_SUCCESS(hda_initialize_input_pin(pin_line_in_nodes[idx], adc_nodes, adc_count, in_path))) {
 			if (in_paths.count < MAX_INPUT_PATHS) {
 				in_paths.paths[in_paths.count++] = in_path;
 			}
+			break;
 		}
 	}
 
@@ -864,7 +894,7 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 	DbgPrint("\n%d Input paths found\n", in_paths.count);
 
 	// Set default active input source (prefer Mic In, else first found)
-	if (pin_mic_in_node_number != 0) {
+	if (has_mic_in) {
 		hda_set_input_source(HDA_PIN_MIC_IN);
 	} else if (in_paths.count > 0) {
 		hda_set_input_source(in_paths.paths[0].path_type);
@@ -1316,46 +1346,116 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_selector
 /*****************************************************************************
  * HDA_Codec::hda_find_input_path_from_adc
  *****************************************************************************
- * Searches upstream from an ADC (connection lists point source-ward in HDA)
- * to see if it can reach target_pin_nid directly or via a mixer/selector.
+ * Searches upstream from an Audio Input Converter (ADC) widget to see if it
+ * can reach target_pin_nid, either directly or through up to MAX_INPUT_HOPS
+ * intermediate Audio Mixer / Audio Selector widgets.
+ *
+ * HDA Spec Note (Section 7.1 / 7.3.3.2):
+ *   Every widget's Connection List (Parameter 0x0E + Verb 0xF02) lists the
+ *   upstream source widgets feeding INTO that widget.  For output paths, the
+ *   signal flows DAC -> [Mixer/Selector...] -> Pin, so walking connection
+ *   lists from the Pin goes upstream to the DAC.  For input paths, the signal
+ *   flows Pin -> [Mixer/Selector...] -> ADC, so walking connection lists from
+ *   the ADC goes upstream to the Input Pin.
+ *
+ * Uses Breadth-First Search (BFS) so the shortest valid routing path is
+ * chosen first (e.g. direct ADC->Pin before 1-hop or 2-hop chains such as
+ * ADC -> Volume/Selector -> Input Mux -> Pin on SigmaTel/IDT/VirtualBox).
  */
+struct HDA_INPUT_BFS_NODE {
+	ULONG   nid;
+	LONG    parent;
+	ULONG   conn_index;
+	UCHAR   depth;
+	BOOLEAN is_mixer;
+};
+
 STDMETHODIMP_(BOOLEAN) HDA_Codec::hda_find_input_path_from_adc(
 	ULONG adc_nid, ULONG target_pin_nid, HDA_INPUT_PATH& path)
 {
 	PAGED_CODE();
 
-	ULONG adc_conn_count = hda_send_verb(adc_nid, 0xF00, 0x0E) & 0x7F;
-	ULONG ci;
+	const ULONG BFS_QUEUE_CAP = 64;
+	HDA_INPUT_BFS_NODE queue[BFS_QUEUE_CAP];
+	UCHAR visited[32]; // 256-bit visited bitmap for NIDs 0..255
+	RtlZeroMemory(visited, sizeof(visited));
 
-	// 1. Direct ADC -> Pin
-	for (ci = 0; ci < adc_conn_count; ci++) {
-		if (hda_get_node_connection_entries(adc_nid, ci) == target_pin_nid) {
-			path.adc_conn_index = ci;
-			path.selector_node_number = 0;
-			path.selector_is_mixer = FALSE;
-			path.connection_index = ci;
-			return TRUE;
-		}
+	ULONG head = 0;
+	ULONG tail = 0;
+
+	queue[tail].nid        = adc_nid;
+	queue[tail].parent     = -1;
+	queue[tail].conn_index = 0;
+	queue[tail].depth      = 0;
+	queue[tail].is_mixer   = FALSE;
+	tail++;
+
+	if (adc_nid < 256) {
+		visited[adc_nid >> 3] |= (UCHAR)(1 << (adc_nid & 7));
 	}
 
-	// 2. ADC -> Mixer/Selector -> Pin
-	for (ci = 0; ci < adc_conn_count; ci++) {
-		ULONG mid = hda_get_node_connection_entries(adc_nid, ci);
-		if (mid == 0) continue;
-		UCHAR mid_type = hda_get_node_type(mid);
-		if (mid_type != HDA_WIDGET_AUDIO_MIXER && mid_type != HDA_WIDGET_AUDIO_SELECTOR) {
-			continue;
-		}
-		ULONG mid_conn_count = hda_send_verb(mid, 0xF00, 0x0E) & 0x7F;
-		for (ULONG mci = 0; mci < mid_conn_count; mci++) {
-			if (hda_get_node_connection_entries(mid, mci) == target_pin_nid) {
-				path.adc_conn_index = ci;
-				path.selector_node_number = mid;
-				path.selector_is_mixer = (mid_type == HDA_WIDGET_AUDIO_MIXER) ? TRUE : FALSE;
-				path.connection_index = mci;
+	while (head < tail) {
+		HDA_INPUT_BFS_NODE cur = queue[head];
+
+		// Parameter 0x0E: Connection List Length (bits [6:0] = entry count)
+		ULONG conn_count = hda_send_verb(cur.nid, 0xF00, 0x0E) & 0x7F;
+		for (ULONG ci = 0; ci < conn_count; ci++) {
+			ULONG cand = hda_get_node_connection_entries(cur.nid, ci);
+			if (cand == 0) {
+				continue;
+			}
+
+			if (cand == target_pin_nid) {
+				// Found a valid path from adc_nid to target_pin_nid.
+				// Reconstruct the hop chain in ADC-to-Pin order.
+				path.hop_count = cur.depth;
+				if (cur.depth == 0) {
+					// Direct connection: ADC[ci] <- Pin
+					path.adc_conn_index = ci;
+				} else {
+					// Walk backwards from cur (pin-adjacent hop) to the ADC-adjacent hop.
+					ULONG next_conn = ci;
+					LONG walk = (LONG)head;
+					for (LONG h = (LONG)cur.depth - 1; h >= 0 && walk > 0; h--) {
+						path.hops[h].node_number      = queue[walk].nid;
+						path.hops[h].is_mixer         = queue[walk].is_mixer;
+						path.hops[h].connection_index = next_conn;
+						next_conn = queue[walk].conn_index;
+						walk      = queue[walk].parent;
+					}
+					path.adc_conn_index = next_conn;
+				}
 				return TRUE;
 			}
+
+			// Continue exploring through intermediate Audio Mixer / Selector widgets
+			if (cur.depth < MAX_INPUT_HOPS && tail < BFS_QUEUE_CAP) {
+				if (cand < 256) {
+					UCHAR mask = (UCHAR)(1 << (cand & 7));
+					if (visited[cand >> 3] & mask) {
+						continue;
+					}
+				}
+
+				UCHAR cand_type = hda_get_node_type(cand);
+				if (cand_type != HDA_WIDGET_AUDIO_MIXER &&
+					cand_type != HDA_WIDGET_AUDIO_SELECTOR) {
+					continue;
+				}
+
+				if (cand < 256) {
+					visited[cand >> 3] |= (UCHAR)(1 << (cand & 7));
+				}
+
+				queue[tail].nid        = cand;
+				queue[tail].parent     = (LONG)head;
+				queue[tail].conn_index = ci;
+				queue[tail].depth      = (UCHAR)(cur.depth + 1);
+				queue[tail].is_mixer   = (cand_type == HDA_WIDGET_AUDIO_MIXER) ? TRUE : FALSE;
+				tail++;
+			}
 		}
+		head++;
 	}
 
 	return FALSE;
@@ -1364,7 +1464,21 @@ STDMETHODIMP_(BOOLEAN) HDA_Codec::hda_find_input_path_from_adc(
 /*****************************************************************************
  * HDA_Codec::hda_initialize_input_pin
  *****************************************************************************
- * Initialises an input pin complex and finds an ADC path that reaches it.
+ * Initialises an input Pin Complex, locates an upstream path from an ADC to
+ * that pin, powers up and unmutes/selects all intermediate Mixer/Selector
+ * hops along the chain, and initialises the matched ADC.
+ *
+ * HDA Spec Verbs used on Pin Complex / intermediate widgets:
+ *   0xF1C (Get Config Default)       - bits [23:20] = Default Device (Mic/Line/CD)
+ *   0x705 (Set Power State)          - 0x00 = D0 (fully powered)
+ *   0x708 (Set Unsolicited Enable)   - 0x00 = disable unsolicited responses
+ *   0x703 (Set Processing State)     - 0x00 = bypass vendor DSP processing
+ *   0x200 (Set Converter Format)     - 0x11 = 48 kHz, 16-bit, stereo (initial default)
+ *   0x701 (Set Connection Select)    - selects active input index on Selector/ADC
+ *   0xF00/0x09 (Audio Widget Caps)   - bit 1: InAmpPresent, bit 2: OutAmpPresent,
+ *                                      bit 3: AmpParamOverride
+ *   0xF00/0x0D (Input Amp Caps)      - gain/step/mute capabilities for input amp
+ *   0xF00/0x12 (Output Amp Caps)     - gain/step/mute capabilities for output amp
  */
 STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_input_pin(
 	ULONG pin_nid, const ULONG* adc_nodes, ULONG adc_count, HDA_INPUT_PATH& path)
@@ -1379,20 +1493,33 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_input_pin(
 
 	BOOLEAN is_mic = (path.path_type == HDA_PIN_MIC_IN);
 
-	// Power on and configure pin
+	// Power on and configure the input Pin Complex.
+	// Realtek codecs can reject format programming if powered on before 0x200.
 	if (!isRealtek) {
-		hda_send_verb(pin_nid, 0x705, 0x00); // power on first
+		hda_send_verb(pin_nid, 0x705, 0x00); // Set Power State = D0
 	}
-	hda_send_verb(pin_nid, 0x708, 0x00); // disable unsolicited responses
-	hda_send_verb(pin_nid, 0x703, 0x00); // disable processing
-	hda_send_verb(pin_nid, 0x200, 0x11); // 16-bit stereo format
+	hda_send_verb(pin_nid, 0x708, 0x00); // Disable unsolicited responses
+	hda_send_verb(pin_nid, 0x703, 0x00); // Disable processing widget
+	hda_send_verb(pin_nid, 0x200, 0x11); // 48 kHz, 16-bit, 2ch default
 	if (isRealtek) {
-		hda_send_verb(pin_nid, 0x705, 0x00); // power on after format for Realtek
+		hda_send_verb(pin_nid, 0x705, 0x00); // Set Power State = D0 (Realtek order)
 	}
 
+	// Enable Pin Widget input buffer (PIN_CTL_IN_ENABLE) and VREF bias for mics
 	hda_enable_pin_input(pin_nid, is_mic);
 
-	// Search ADCs for a path reaching this input pin
+	// Unmute / set default gain on the pin's own input amp if it has one
+	// (e.g. Mic Boost amp on Realtek input pins).
+	ULONG pin_caps = hda_send_verb(pin_nid, 0xF00, 0x09);
+	ULONG pin_in_amp_caps = hda_send_verb(pin_nid, 0xF00, 0x0D);
+	if (pin_in_amp_caps == 0 && (pin_caps & 0x02) != 0 && (pin_caps & 0x08) == 0) {
+		pin_in_amp_caps = afg_node_input_amp_capabilities;
+	}
+	if (pin_in_amp_caps != 0) {
+		hda_set_node_gain(pin_nid, HDA_INPUT_NODE, pin_in_amp_caps, 250, 3, FALSE, 0);
+	}
+
+	// Search all discovered ADCs for the shortest path reaching this input pin
 	ULONG matched_adc = 0;
 	for (ULONG a = 0; a < adc_count; a++) {
 		if (hda_find_input_path_from_adc(adc_nodes[a], pin_nid, path)) {
@@ -1406,30 +1533,52 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_input_pin(
 		return STATUS_INVALID_DEVICE_REQUEST;
 	}
 
-	DOUT(DBG_PRINT, ("Input path: ADC 0x%x (idx %d) -> mid 0x%x (idx %d) -> Pin 0x%x",
-		matched_adc, path.adc_conn_index, path.selector_node_number, path.connection_index, pin_nid));
+	DOUT(DBG_PRINT, ("Input path: ADC 0x%x (idx %d) -> %d hops -> Pin 0x%x",
+		matched_adc, path.adc_conn_index, path.hop_count, pin_nid));
 
-	// Power on intermediate mixer/selector if present
-	if (path.selector_node_number != 0) {
-		hda_send_verb(path.selector_node_number, 0x705, 0x00);
-		hda_send_verb(path.selector_node_number, 0x708, 0x00);
-		if (!path.selector_is_mixer) {
-			hda_send_verb(path.selector_node_number, VERB_SET_CONNECT_SEL, path.connection_index);
+	// Power on and configure every intermediate Mixer/Selector hop along the chain
+	for (ULONG h = 0; h < path.hop_count; h++) {
+		ULONG hop_nid  = path.hops[h].node_number;
+		ULONG hop_conn = path.hops[h].connection_index;
+
+		hda_send_verb(hop_nid, 0x705, 0x00); // Set Power State = D0
+		hda_send_verb(hop_nid, 0x708, 0x00); // Disable unsolicited responses
+
+		// Audio Selectors route only the chosen connection index; Mixers sum all unmuted inputs
+		if (!path.hops[h].is_mixer) {
+			hda_send_verb(hop_nid, VERB_SET_CONNECT_SEL, hop_conn);
 		}
-		ULONG mid_caps = hda_send_verb(path.selector_node_number, 0xF00, 0x09);
-		ULONG mid_amp_caps = hda_send_verb(path.selector_node_number, 0xF00, 0x0D);
-		if (mid_amp_caps == 0 && (mid_caps & 0x02) != 0 && (mid_caps & 0x08) == 0) {
-			mid_amp_caps = afg_node_input_amp_capabilities;
+
+		ULONG hop_caps = hda_send_verb(hop_nid, 0xF00, 0x09);
+
+		// Query input amp capabilities (fall back to AFG default if Widget Caps
+		// indicates InAmpPresent [bit 1] without AmpParamOverride [bit 3]).
+		ULONG hop_in_amp_caps = hda_send_verb(hop_nid, 0xF00, 0x0D);
+		if (hop_in_amp_caps == 0 && (hop_caps & 0x02) != 0 && (hop_caps & 0x08) == 0) {
+			hop_in_amp_caps = afg_node_input_amp_capabilities;
 		}
-		if (mid_amp_caps != 0) {
-			hda_set_node_gain(path.selector_node_number, HDA_INPUT_NODE, mid_amp_caps,
-				250, 3, FALSE, (UCHAR)path.connection_index);
-			path.input_amp_node_number       = path.selector_node_number;
-			path.input_amp_node_capabilities = mid_amp_caps;
-			path.input_amp_conn_index        = path.connection_index;
+		if (hop_in_amp_caps != 0) {
+			hda_set_node_gain(hop_nid, HDA_INPUT_NODE, hop_in_amp_caps,
+				250, 3, FALSE, (UCHAR)hop_conn);
+			// Record the first intermediate input amp for later record-level control
+			if (path.input_amp_node_number == 0) {
+				path.input_amp_node_number       = hop_nid;
+				path.input_amp_node_capabilities = hop_in_amp_caps;
+				path.input_amp_conn_index        = hop_conn;
+			}
+		}
+
+		// Some intermediate Mixers/Selectors also have an output amp that defaults to muted
+		ULONG hop_out_amp_caps = hda_send_verb(hop_nid, 0xF00, 0x12);
+		if (hop_out_amp_caps == 0 && (hop_caps & 0x04) != 0 && (hop_caps & 0x08) == 0) {
+			hop_out_amp_caps = afg_node_output_amp_capabilities;
+		}
+		if (hop_out_amp_caps != 0) {
+			hda_set_node_gain(hop_nid, HDA_OUTPUT_NODE, hop_out_amp_caps, 250, 3, FALSE);
 		}
 	}
 
+	// Point the ADC's connection selector at the chosen upstream input (or first hop)
 	hda_send_verb(matched_adc, VERB_SET_CONNECT_SEL, path.adc_conn_index);
 	hda_initialize_audio_input_node(matched_adc, path);
 
@@ -1442,7 +1591,19 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_input_pin(
 /*****************************************************************************
  * HDA_Codec::hda_initialize_audio_input_node
  *****************************************************************************
- * Initialises an Audio Input (ADC) converter node and records its capabilities.
+ * Initialises an Audio Input Converter (ADC) widget and records its PCM
+ * sample rate / bit depth / stream format capabilities.
+ *
+ * HDA Spec Verbs used on the ADC:
+ *   0x705 (Set Power State)          - 0x00 = D0
+ *   0x706 (Set Converter Stream/Ch)  - bits [7:4] = Stream Tag (HDA_INPUT_STREAM_TAG),
+ *                                      bits [3:0] = Lowest Channel (0)
+ *   0x708 (Set Unsolicited Enable)   - 0x00 = disabled
+ *   0x703 (Set Processing State)     - 0x00 = disabled
+ *   0x200 (Set Converter Format)     - 0x11 = 48 kHz, 16-bit, 2ch
+ *   0xF00/0x0A (PCM Size/Rates)      - supported sample rates & bit depths
+ *   0xF00/0x0B (Stream Formats)      - bit 0 = PCM
+ *   0xF00/0x0D (Input Amp Caps)      - ADC input gain/mute capabilities
  */
 STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_input_node(ULONG adc_nid, HDA_INPUT_PATH& path)
 {
@@ -1451,6 +1612,7 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_input_node(ULONG adc_nid, HD
 	path.audio_input_node_number = adc_nid;
 
 	if (isRealtek) {
+		// Realtek ADCs require converter format before power-on
 		hda_send_verb(adc_nid, 0x200, 0x11);
 		hda_send_verb(adc_nid, 0x705, 0x00);
 		hda_send_verb(adc_nid, 0x708, 0x00);
@@ -1464,6 +1626,7 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_input_node(ULONG adc_nid, HD
 		hda_send_verb(adc_nid, 0x200, 0x11);
 	}
 
+	// Read PCM sample rate & bit depth capabilities; fall back to AFG if 0
 	ULONG sample_caps = hda_send_verb(adc_nid, 0xF00, 0x0A);
 	path.audio_input_node_sample_capabilities =
 		(sample_caps != 0) ? sample_caps : afg_node_sample_capabilities;
@@ -1472,6 +1635,7 @@ STDMETHODIMP_(void) HDA_Codec::hda_initialize_audio_input_node(ULONG adc_nid, HD
 	path.audio_input_node_stream_format_capabilities =
 		(format_caps != 0) ? format_caps : afg_node_stream_format_capabilities;
 
+	// Query ADC input amp; if none was found on an intermediate hop, use the ADC's amp
 	ULONG input_amp_caps = hda_send_verb(adc_nid, 0xF00, 0x0D);
 	if (input_amp_caps == 0) {
 		ULONG adc_caps = hda_send_verb(adc_nid, 0xF00, 0x09);
@@ -1832,6 +1996,102 @@ STDMETHODIMP_(UCHAR) HDA_Codec::hda_is_supported_channel_size(UCHAR size) {
 	return TRUE;
 }
 
+STDMETHODIMP_(ULONG) HDA_Codec::hda_get_sample_capabilities(BOOLEAN isInput) {
+	ULONG rate_mask = 0x7FF;
+	ULONG depth_mask = 0x1F0000;
+
+	if (isInput) {
+		if (in_paths.count == 0) {
+			return 0;
+		}
+		for (ULONG i = 0; i < in_paths.count; ++i) {
+			ULONG node_caps = in_paths.paths[i].audio_input_node_sample_capabilities;
+			if (node_caps == 0) {
+				node_caps = afg_node_sample_capabilities;
+			}
+			rate_mask  &= (node_caps & 0x7FF) ? (node_caps & 0x7FF) : (afg_node_sample_capabilities & 0x7FF);
+			depth_mask &= (node_caps & 0x1F0000) ? (node_caps & 0x1F0000) : (afg_node_sample_capabilities & 0x1F0000);
+		}
+	} else {
+		if (out_paths.count == 0) {
+			return 0;
+		}
+		for (ULONG i = 0; i < out_paths.count; ++i) {
+			ULONG node_caps = out_paths.paths[i].audio_output_node_sample_capabilities;
+			if (node_caps == 0) {
+				node_caps = afg_node_sample_capabilities;
+			}
+			rate_mask  &= (node_caps & 0x7FF) ? (node_caps & 0x7FF) : (afg_node_sample_capabilities & 0x7FF);
+			depth_mask &= (node_caps & 0x1F0000) ? (node_caps & 0x1F0000) : (afg_node_sample_capabilities & 0x1F0000);
+		}
+	}
+
+	if (rate_mask == 0) {
+		// Fallback: 48 kHz (bit 6) is mandatory per HDA spec
+		DOUT(DBG_ERROR, ("Using fallback 48khz sample rate"));
+		rate_mask = (1UL << 6);
+	}
+	if (depth_mask == 0) {
+		// Fallback: 16-bit (bit 17)
+		depth_mask = (1UL << 17);
+	}
+
+	return (rate_mask | depth_mask);
+}
+
+void HDA_Codec::BuildFormatListFromCaps(ULONG sample_caps, PHDA_FORMAT_LIST pFormats) {
+	if (!pFormats) {
+		return;
+	}
+	RtlZeroMemory(pFormats, sizeof(HDA_FORMAT_LIST));
+
+	const ULONG all_rates[HDA_MAX_SAMPLE_RATES] = {
+		8000, 11025, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000
+	};
+	const USHORT all_depths[5] = { 8, 16, 20, 24, 32 };
+
+	ULONG rate_mask = sample_caps & 0x7FF;
+	if (rate_mask == 0) {
+		rate_mask = (1UL << 6); // 48 kHz fallback
+	}
+	ULONG depth_mask = sample_caps & 0x1F0000;
+	if (depth_mask == 0) {
+		depth_mask = (1UL << 17); // 16-bit fallback
+	}
+
+	// Populate rates in descending order so KS DataRangeIntersection prefers the highest rate
+	for (LONG r = HDA_MAX_SAMPLE_RATES - 1; r >= 0; r--) {
+		if (rate_mask & (1UL << r)) {
+			pFormats->sample_rates[pFormats->sample_rate_count++] = all_rates[r];
+		}
+	}
+
+	pFormats->min_bits_per_sample = 16;
+	pFormats->max_bits_per_sample = 16;
+	BOOLEAN found_depth = FALSE;
+	for (ULONG d = 0; d < 5; d++) {
+		if (depth_mask & (1UL << (16 + d))) {
+			if (!found_depth) {
+				pFormats->min_bits_per_sample = all_depths[d];
+				found_depth = TRUE;
+			}
+			pFormats->max_bits_per_sample = all_depths[d];
+		}
+	}
+
+	pFormats->sample_rate_mask = rate_mask;
+	pFormats->bit_depth_mask   = depth_mask;
+	pFormats->max_channels     = 2;
+}
+
+STDMETHODIMP_(void) HDA_Codec::hda_get_supported_formats(BOOLEAN isInput, PHDA_FORMAT_LIST pFormats) {
+	ULONG caps = hda_get_sample_capabilities(isInput);
+	if (caps == 0 && isInput) {
+		caps = hda_get_sample_capabilities(FALSE);
+	}
+	BuildFormatListFromCaps(caps, pFormats);
+}
+
 STDMETHODIMP_(UCHAR) HDA_Codec::hda_is_supported_sample_rate(ULONG sample_rate) {
 	//sample rate bits in order of spec
 	ULONG sample_rates[11] = 
@@ -1935,7 +2195,8 @@ STDMETHODIMP_(void) HDA_Codec::hda_set_gain
 							caps,
 							gain,
 							ch,
-							mute
+							mute,
+							(UCHAR)path.adc_conn_index
 						);
 					}
 				}
@@ -1975,31 +2236,46 @@ STDMETHODIMP_(void) HDA_Codec::hda_set_gain
 	}
 }
 
+/*****************************************************************************
+ * HDA_Codec::hda_set_input_source
+ *****************************************************************************
+ * Switches the active recording source to the input path matching path_type
+ * (e.g. HDA_PIN_MIC_IN, HDA_PIN_LINE_IN, HDA_PIN_CD).
+ *
+ * Updates the ADC's connection selector and walks every intermediate hop:
+ *   - Audio Selector: sends VERB_SET_CONNECT_SEL (0x701) to select the hop's
+ *     upstream connection index.
+ *   - Audio Mixer: mutes all other inputs on the mixer and unmutes only the
+ *     connection index leading to the selected pin so unrelated inputs do not
+ *     bleed into the recording.
+ */
 STDMETHODIMP_(void) HDA_Codec::hda_set_input_source(ULONG path_type) {
 	if (InShutdown) return;
 
 	for (ULONG i = 0; i < in_paths.count; ++i) {
 		HDA_INPUT_PATH& path = in_paths.paths[i];
 		if (path.path_type == path_type) {
-			DOUT(DBG_PRINT, ("Select input source 0x%lX (pin=0x%lX, adc=0x%lX, adc_idx=%lu, mid=0x%lX, idx=%lu)",
+			DOUT(DBG_PRINT, ("Select input source 0x%lX (pin=0x%lX, adc=0x%lX, adc_idx=%lu, hops=%lu)",
 			        path_type, path.pin_node_number, path.audio_input_node_number, path.adc_conn_index,
-			        path.selector_node_number, path.connection_index));
+			        path.hop_count));
 			hda_send_verb(path.audio_input_node_number, VERB_SET_CONNECT_SEL, path.adc_conn_index);
-			if (path.selector_node_number != 0) {
-				if (!path.selector_is_mixer) {
-					hda_send_verb(path.selector_node_number, VERB_SET_CONNECT_SEL, path.connection_index);
+			for (ULONG h = 0; h < path.hop_count; h++) {
+				ULONG hop_nid  = path.hops[h].node_number;
+				ULONG hop_conn = path.hops[h].connection_index;
+				if (!path.hops[h].is_mixer) {
+					hda_send_verb(hop_nid, VERB_SET_CONNECT_SEL, hop_conn);
 				} else {
-					ULONG mid_caps = hda_send_verb(path.selector_node_number, 0xF00, 0x09);
-					ULONG mid_amp_caps = hda_send_verb(path.selector_node_number, 0xF00, 0x0D);
+					ULONG mid_caps = hda_send_verb(hop_nid, 0xF00, 0x09);
+					ULONG mid_amp_caps = hda_send_verb(hop_nid, 0xF00, 0x0D);
 					if (mid_amp_caps == 0 && (mid_caps & 0x02) != 0 && (mid_caps & 0x08) == 0) {
 						mid_amp_caps = afg_node_input_amp_capabilities;
 					}
 					if (mid_amp_caps != 0) {
-						ULONG conn_count = hda_send_verb(path.selector_node_number, 0xF00, 0x0E) & 0x7F;
+						ULONG conn_count = hda_send_verb(hop_nid, 0xF00, 0x0E) & 0x7F;
 						for (ULONG ci = 0; ci < conn_count; ci++) {
-							BOOLEAN mute_input = (ci != path.connection_index) ? TRUE : FALSE;
+							BOOLEAN mute_input = (ci != hop_conn) ? TRUE : FALSE;
 							hda_set_node_gain(
-								path.selector_node_number,
+								hop_nid,
 								HDA_INPUT_NODE,
 								mid_amp_caps,
 								mute_input ? 0 : 250,

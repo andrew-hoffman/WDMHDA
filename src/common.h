@@ -27,6 +27,21 @@
 #include "debug.h"
 #include "registry.h"
 
+#define HDA_MAX_SAMPLE_RATES 11
+
+// Supported PCM format summary returned by the codec parser.
+// Sample rates are ordered descending (highest first) so KS DataRangeIntersection
+// selects the highest supported rate when given a wide range.
+typedef struct _HDA_FORMAT_LIST {
+    ULONG   sample_rate_count;
+    ULONG   sample_rates[HDA_MAX_SAMPLE_RATES];
+    ULONG   sample_rate_mask;   // HDA Parameter 0x0A bits [10:0]
+    ULONG   bit_depth_mask;     // HDA Parameter 0x0A bits [20:16]
+    USHORT  min_bits_per_sample;
+    USHORT  max_bits_per_sample;
+    USHORT  max_channels;
+} HDA_FORMAT_LIST, *PHDA_FORMAT_LIST;
+
 /*****************************************************************************
  * Constants
  */
@@ -239,6 +254,12 @@ DECLARE_INTERFACE_(IAdapterCommon,IUnknown)
 	STDMETHOD_(UCHAR,hda_is_supported_sample_rate)
     (   THIS_
 		IN  ULONG           sample_rate
+    )   PURE;
+
+	STDMETHOD_(void,hda_get_supported_formats)
+    (   THIS_
+		IN  BOOLEAN         isInput,
+		OUT PHDA_FORMAT_LIST pFormats
     )   PURE;
 
 	STDMETHOD_(void,hda_start_sound)

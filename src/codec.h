@@ -50,6 +50,7 @@ typedef ULONG (*HDA_SEND_VERB_FUNC)(IAdapterCommon* adapter, ULONG codec, ULONG 
 
 #define MAX_OUTPUT_PATHS 16
 #define MAX_INPUT_PATHS  4
+#define MAX_INPUT_HOPS   6
 
 typedef enum _HDA_OUTPUT_MODE {
     HDA_OUTPUT_MODE_NONE = 0,
@@ -75,15 +76,21 @@ typedef struct _HDA_OUTPUT_LIST {
     HDA_NODE_PATH paths[MAX_OUTPUT_PATHS];
 } HDA_OUTPUT_LIST;
 
-// Input path - records one ADC->[mixer/selector->]pin signal chain.
+// One intermediate Mixer or Selector widget between an ADC and an input Pin.
+typedef struct _HDA_INPUT_HOP {
+    ULONG   node_number;        // Intermediate Mixer or Selector NID
+    BOOLEAN is_mixer;           // TRUE if Audio Mixer (0x2), FALSE if Audio Selector (0x3)
+    ULONG   connection_index;   // Upstream connection list index on this widget toward the pin
+} HDA_INPUT_HOP;
+
+// Input path - records one ADC->[mixer/selector...]->pin signal chain.
 typedef struct
 {
     ULONG path_type;                    // HDA_PIN_MIC_IN, HDA_PIN_LINE_IN, etc.
     ULONG pin_node_number;              // Input pin complex NID
     ULONG adc_conn_index;               // Index on ADC's connection list
-    ULONG selector_node_number;         // Intermediate mixer/selector NID (0 if direct ADC->pin)
-    BOOLEAN selector_is_mixer;          // TRUE if selector_node_number is a mixer
-    ULONG connection_index;             // Index on selector/mixer (or ADC if direct)
+    ULONG hop_count;                    // Number of intermediate Mixer/Selector widgets (0 = direct ADC->Pin)
+    HDA_INPUT_HOP hops[MAX_INPUT_HOPS]; // Ordered from ADC-adjacent hop[0] to pin-adjacent hop[hop_count-1]
     ULONG audio_input_node_number;      // ADC (audio-input converter) NID
     ULONG audio_input_node_sample_capabilities;
     ULONG audio_input_node_stream_format_capabilities;
@@ -336,6 +343,9 @@ public:
 
 	STDMETHODIMP_(UCHAR) hda_is_supported_channel_size(UCHAR size);
 	STDMETHODIMP_(UCHAR) hda_is_supported_sample_rate(ULONG sample_rate);
+	STDMETHODIMP_(ULONG) hda_get_sample_capabilities(BOOLEAN isInput);
+	STDMETHODIMP_(void) hda_get_supported_formats(BOOLEAN isInput, PHDA_FORMAT_LIST pFormats);
+	static void BuildFormatListFromCaps(ULONG sample_caps, PHDA_FORMAT_LIST pFormats);
 	
 	STDMETHODIMP_(void) hda_enable_pin_input(ULONG pin_node, BOOLEAN is_microphone);
 	STDMETHODIMP_(void) hda_enable_pin_output(ULONG pin_node, BOOLEAN is_headphone);

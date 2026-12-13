@@ -291,6 +291,14 @@ private:
     ULONG lineout_count;
     ULONG dock_lineout_nodes[MAX_OUTPUT_PATHS];
     ULONG dock_lineout_count;
+    ULONG pin_digital_nodes[MAX_OUTPUT_PATHS];
+    ULONG pin_digital_count;
+    ULONG pin_mic_in_nodes[MAX_INPUT_PATHS];
+    ULONG pin_mic_in_count;
+    ULONG pin_line_in_nodes[MAX_INPUT_PATHS];
+    ULONG pin_line_in_count;
+    ULONG adc_nodes[MAX_INPUT_PATHS * 4];
+    ULONG adc_count;
     ULONG pin_cd_node_number;
     ULONG analog_mixer_node_number;
     ULONG analog_cd_mixer_index;
@@ -329,7 +337,7 @@ public:
 	STDMETHODIMP_(void) hda_initialize_audio_mixer(ULONG audio_mixer_node_number, HDA_NODE_PATH& path);
 	STDMETHODIMP_(void) hda_initialize_audio_selector(ULONG audio_selector_node_number, HDA_NODE_PATH& path);
 
-	STDMETHODIMP_(NTSTATUS) hda_initialize_input_pin(ULONG pin_node_number, const ULONG* adc_nodes, ULONG adc_count, HDA_INPUT_PATH& path);
+	STDMETHODIMP_(NTSTATUS) hda_initialize_input_pin(ULONG pin_node_number, HDA_INPUT_PATH& path);
 	STDMETHODIMP_(BOOLEAN) hda_find_input_path_from_adc(ULONG adc_nid, ULONG target_pin_nid, HDA_INPUT_PATH& path);
 	STDMETHODIMP_(void) hda_initialize_audio_input_node(ULONG adc_nid, HDA_INPUT_PATH& path);
 

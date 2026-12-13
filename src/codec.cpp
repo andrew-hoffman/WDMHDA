@@ -234,6 +234,10 @@ HDA_Codec::HDA_Codec
 	  headphone_count(0),
 	  lineout_count(0),
 	  dock_lineout_count(0),
+	  pin_digital_count(0),
+	  pin_mic_in_count(0),
+	  pin_line_in_count(0),
+	  adc_count(0),
 	  pin_cd_node_number(0),
 	  analog_mixer_node_number(0),
 	  analog_cd_mixer_index(0xFF),
@@ -245,6 +249,10 @@ HDA_Codec::HDA_Codec
 	RtlZeroMemory(headphone_nodes, sizeof(headphone_nodes));
 	RtlZeroMemory(lineout_nodes, sizeof(lineout_nodes));
 	RtlZeroMemory(dock_lineout_nodes, sizeof(dock_lineout_nodes));
+	RtlZeroMemory(pin_digital_nodes, sizeof(pin_digital_nodes));
+	RtlZeroMemory(pin_mic_in_nodes, sizeof(pin_mic_in_nodes));
+	RtlZeroMemory(pin_line_in_nodes, sizeof(pin_line_in_nodes));
+	RtlZeroMemory(adc_nodes, sizeof(adc_nodes));
 }
 
 /*****************************************************************************
@@ -414,44 +422,28 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 	DOUT (DBG_SYSINFO, ("\nAFG input amp capabilities: 0x%x", afg_node_input_amp_capabilities));
 	DOUT (DBG_SYSINFO, ("\nAFG output amp capabilities: 0x%x", afg_node_output_amp_capabilities));
 
-	// pin_* are local to this function
 	ULONG subordinate_node_count_reponse = hda_send_verb(afg_node_number, 0xF00, 0x04);
-	ULONG pin_speaker_nodes[MAX_OUTPUT_PATHS];
-	ULONG pin_speaker_count = 0;
-	ULONG pin_headphone_nodes[MAX_OUTPUT_PATHS];
-	ULONG pin_headphone_count = 0;
-	ULONG pin_lineout_nodes[MAX_OUTPUT_PATHS];
-	ULONG pin_lineout_count = 0;
 	ULONG pin_lineout_seq0_count = 0;
-	ULONG pin_digital_nodes[MAX_OUTPUT_PATHS];
-	ULONG pin_digital_count = 0;
-	ULONG pin_mic_in_nodes[MAX_INPUT_PATHS];
-	ULONG pin_mic_in_count = 0;
 	ULONG pin_mic_in_seq0_count = 0;
-	ULONG pin_line_in_nodes[MAX_INPUT_PATHS];
-	ULONG pin_line_in_count = 0;
 	ULONG pin_line_in_seq0_count = 0;
-	ULONG pin_cd_in_node_number = 0;
-	ULONG adc_nodes[MAX_INPUT_PATHS * 4];
-	ULONG adc_count = 0;
-	RtlZeroMemory(pin_mic_in_nodes, sizeof(pin_mic_in_nodes));
-	RtlZeroMemory(pin_line_in_nodes, sizeof(pin_line_in_nodes));
-	RtlZeroMemory(adc_nodes, sizeof(adc_nodes));
-
-	RtlZeroMemory(pin_speaker_nodes, sizeof(pin_speaker_nodes));
-	RtlZeroMemory(pin_headphone_nodes, sizeof(pin_headphone_nodes));
-	RtlZeroMemory(pin_lineout_nodes, sizeof(pin_lineout_nodes));
-	RtlZeroMemory(pin_digital_nodes, sizeof(pin_digital_nodes));
 	
 	//clear all stored nodes
 	RtlZeroMemory(speaker_nodes, sizeof(speaker_nodes));
 	RtlZeroMemory(headphone_nodes, sizeof(headphone_nodes));
 	RtlZeroMemory(lineout_nodes, sizeof(lineout_nodes));
 	RtlZeroMemory(dock_lineout_nodes, sizeof(dock_lineout_nodes));
+	RtlZeroMemory(pin_digital_nodes, sizeof(pin_digital_nodes));
+	RtlZeroMemory(pin_mic_in_nodes, sizeof(pin_mic_in_nodes));
+	RtlZeroMemory(pin_line_in_nodes, sizeof(pin_line_in_nodes));
+	RtlZeroMemory(adc_nodes, sizeof(adc_nodes));
 	speaker_count = 0;
 	headphone_count = 0;
 	lineout_count = 0;
 	dock_lineout_count = 0;
+	pin_digital_count = 0;
+	pin_mic_in_count = 0;
+	pin_line_in_count = 0;
+	adc_count = 0;
 	selected_output_mode = HDA_OUTPUT_MODE_NONE;
 	pin_cd_node_number = 0;
 	analog_mixer_node_number = 0;
@@ -626,25 +618,25 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 						dock_lineout_nodes[dock_lineout_count++] = node;
 					}
 					DbgPrint( (" (dock)"));
-				} else if (pin_lineout_count < MAX_OUTPUT_PATHS) {
+				} else if (lineout_count < MAX_OUTPUT_PATHS) {
 					// Sequence 0 is the front channels in an association group;
 					// place seq-0 pins first in discovery order, followed by others.
 					if (pin_sequence == 0) {
-						for (ULONG shift = pin_lineout_count; shift > pin_lineout_seq0_count; --shift) {
-							pin_lineout_nodes[shift] = pin_lineout_nodes[shift - 1];
+						for (ULONG shift = lineout_count; shift > pin_lineout_seq0_count; --shift) {
+							lineout_nodes[shift] = lineout_nodes[shift - 1];
 						}
-						pin_lineout_nodes[pin_lineout_seq0_count++] = node;
-						pin_lineout_count++;
+						lineout_nodes[pin_lineout_seq0_count++] = node;
+						lineout_count++;
 					} else {
-						pin_lineout_nodes[pin_lineout_count++] = node;
+						lineout_nodes[lineout_count++] = node;
 					}
 				}
 
 			} else if (pin_node_type == HDA_PIN_SPEAKER) {
 				DbgPrint( ("Speaker "));
 
-				if (pin_speaker_count < MAX_OUTPUT_PATHS) {
-					pin_speaker_nodes[pin_speaker_count++] = node;
+				if (speaker_count < MAX_OUTPUT_PATHS) {
+					speaker_nodes[speaker_count++] = node;
 				}
 
 				//log whether pin reports output capability
@@ -656,13 +648,12 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 			} else if (pin_node_type == HDA_PIN_HEADPHONE_OUT) {
 				DbgPrint( ("Headphone Out"));
 
-				if (pin_headphone_count < MAX_OUTPUT_PATHS) {
-					pin_headphone_nodes[pin_headphone_count++] = node;
+				if (headphone_count < MAX_OUTPUT_PATHS) {
+					headphone_nodes[headphone_count++] = node;
 				}
 
 			} else if (pin_node_type == HDA_PIN_CD) {
 				DbgPrint( ("CD"));
-				pin_cd_in_node_number = node;
 				pin_cd_node_number = node;
 				
 			} else if (pin_node_type == HDA_PIN_SPDIF_OUT) {
@@ -781,34 +772,25 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 		}
 	}
 
-	for (idx = 0; idx < pin_speaker_count; ++idx) {
+	for (idx = 0; idx < speaker_count; ++idx) {
 		DbgPrint("\nSpeaker output ");
-		hda_initialize_output_pin(pin_speaker_nodes[idx], path);
-		if (speaker_count < MAX_OUTPUT_PATHS) {
-			speaker_nodes[speaker_count++] = pin_speaker_nodes[idx];
-		}
+		hda_initialize_output_pin(speaker_nodes[idx], path);
 		if (out_paths.count < MAX_OUTPUT_PATHS) {
 			out_paths.paths[out_paths.count++] = path;
 		}
 	}
 
-	for (idx = 0; idx < pin_headphone_count; ++idx) {
+	for (idx = 0; idx < headphone_count; ++idx) {
 		DbgPrint("\nHeadphone output ");
-		hda_initialize_output_pin(pin_headphone_nodes[idx], path);
-		if (headphone_count < MAX_OUTPUT_PATHS) {
-			headphone_nodes[headphone_count++] = pin_headphone_nodes[idx];
-		}
+		hda_initialize_output_pin(headphone_nodes[idx], path);
 		if (out_paths.count < MAX_OUTPUT_PATHS) {
 			out_paths.paths[out_paths.count++] = path;
 		}
 	}
 
-	for (idx = 0; idx < pin_lineout_count; ++idx) {
+	for (idx = 0; idx < lineout_count; ++idx) {
 		DbgPrint("\nLine output ");
-		hda_initialize_output_pin(pin_lineout_nodes[idx], path);
-		if (lineout_count < MAX_OUTPUT_PATHS) {
-			lineout_nodes[lineout_count++] = pin_lineout_nodes[idx];
-		}
+		hda_initialize_output_pin(lineout_nodes[idx], path);
 		if (out_paths.count < MAX_OUTPUT_PATHS) {
 			out_paths.paths[out_paths.count++] = path;
 		}
@@ -848,7 +830,7 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 	for (idx = 0; idx < pin_mic_in_count; idx++) {
 		DbgPrint("\nMic In input ");
 		RtlZeroMemory(&in_path, sizeof(HDA_INPUT_PATH));
-		if (NT_SUCCESS(hda_initialize_input_pin(pin_mic_in_nodes[idx], adc_nodes, adc_count, in_path))) {
+		if (NT_SUCCESS(hda_initialize_input_pin(pin_mic_in_nodes[idx], in_path))) {
 			if (in_paths.count < MAX_INPUT_PATHS) {
 				in_paths.paths[in_paths.count++] = in_path;
 				has_mic_in = TRUE;
@@ -860,7 +842,7 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 	for (idx = 0; idx < pin_line_in_count; idx++) {
 		DbgPrint("\nLine In input ");
 		RtlZeroMemory(&in_path, sizeof(HDA_INPUT_PATH));
-		if (NT_SUCCESS(hda_initialize_input_pin(pin_line_in_nodes[idx], adc_nodes, adc_count, in_path))) {
+		if (NT_SUCCESS(hda_initialize_input_pin(pin_line_in_nodes[idx], in_path))) {
 			if (in_paths.count < MAX_INPUT_PATHS) {
 				in_paths.paths[in_paths.count++] = in_path;
 			}
@@ -868,10 +850,10 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_audio_function_group(ULONG afg
 		}
 	}
 
-	if (pin_cd_in_node_number != 0) {
+	if (pin_cd_node_number != 0) {
 		DbgPrint("\nCD In input ");
 		RtlZeroMemory(&in_path, sizeof(HDA_INPUT_PATH));
-		if (NT_SUCCESS(hda_initialize_input_pin(pin_cd_in_node_number, adc_nodes, adc_count, in_path))) {
+		if (NT_SUCCESS(hda_initialize_input_pin(pin_cd_node_number, in_path))) {
 			if (in_paths.count < MAX_INPUT_PATHS) {
 				in_paths.paths[in_paths.count++] = in_path;
 			}
@@ -1481,7 +1463,7 @@ STDMETHODIMP_(BOOLEAN) HDA_Codec::hda_find_input_path_from_adc(
  *   0xF00/0x12 (Output Amp Caps)     - gain/step/mute capabilities for output amp
  */
 STDMETHODIMP_(NTSTATUS) HDA_Codec::hda_initialize_input_pin(
-	ULONG pin_nid, const ULONG* adc_nodes, ULONG adc_count, HDA_INPUT_PATH& path)
+	ULONG pin_nid, HDA_INPUT_PATH& path)
 {
 	PAGED_CODE();
 

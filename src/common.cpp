@@ -1887,7 +1887,7 @@ STDMETHODIMP_(void) CAdapterCommon::hda_check_headphone_connection_change(void) 
 	//and make sure to clean up correctly on driver unload!
 	for (int i = 0; i < codecCount; i++) {
 		if (pCodecs[i] != NULL) {
-			pCodecs[i]->hda_check_headphone_connection_change();
+			pCodecs[i]->check_headphone_connection_change();
 		}
 	}
 }
@@ -1899,7 +1899,7 @@ STDMETHODIMP_(UCHAR) CAdapterCommon::hda_is_supported_sample_rate(ULONG sample_r
 		return FALSE;
 	}
 	for (int i = 0; i < codecCount; i++) {
-		if (pCodecs[i] == NULL || !pCodecs[i]->hda_is_supported_sample_rate(sample_rate)) {
+		if (pCodecs[i] == NULL || !pCodecs[i]->is_supported_sample_rate(sample_rate)) {
 			return FALSE;
 		}
 	}
@@ -1926,11 +1926,11 @@ STDMETHODIMP_(void) CAdapterCommon::hda_get_supported_formats(BOOLEAN isInput, P
 		}
 		// For input, only intersect codecs that actually have input paths
 		// (e.g. skip HDMI-only codecs that have no ADC).
-		if (isInput && pCodecs[i]->hda_get_sample_capabilities(TRUE) == 0) {
+		if (isInput && pCodecs[i]->get_sample_capabilities(TRUE) == 0) {
 			continue;
 		}
 		HDA_FORMAT_LIST codec_fmt;
-		pCodecs[i]->hda_get_supported_formats(isInput, &codec_fmt);
+		pCodecs[i]->get_supported_formats(isInput, &codec_fmt);
 		combined_rate_mask  &= codec_fmt.sample_rate_mask;
 		combined_depth_mask &= codec_fmt.bit_depth_mask;
 		any_codec = TRUE;
@@ -2870,7 +2870,7 @@ STDMETHODIMP_(ULONG) CAdapterCommon::hda_get_actual_stream_position(BOOLEAN In) 
 STDMETHODIMP_(void) CAdapterCommon::hda_set_gain(BOOLEAN isInput, ULONG pathType, ULONG gain, UCHAR ch, BOOLEAN mute) {
 	for (int i = 0; i < codecCount; i++) {
 		if (pCodecs[i] != NULL) {
-			pCodecs[i]->hda_set_gain(isInput, pathType, gain, ch, mute);
+			pCodecs[i]->set_gain(isInput, pathType, gain, ch, mute);
 		}
 	}
 }
@@ -2878,7 +2878,7 @@ STDMETHODIMP_(void) CAdapterCommon::hda_set_gain(BOOLEAN isInput, ULONG pathType
 STDMETHODIMP_(void) CAdapterCommon::hda_set_input_source(ULONG pathType) {
 	for (int i = 0; i < codecCount; i++) {
 		if (pCodecs[i] != NULL) {
-			pCodecs[i]->hda_set_input_source(pathType);
+			pCodecs[i]->set_input_source(pathType);
 		}
 	}
 }
@@ -2886,7 +2886,7 @@ STDMETHODIMP_(void) CAdapterCommon::hda_set_input_source(ULONG pathType) {
 STDMETHODIMP_(void) CAdapterCommon::hda_set_analog_cd_passthrough(BOOLEAN enable, UCHAR gain) {
 	for (int i = 0; i < codecCount; i++) {
 		if (pCodecs[i] != NULL) {
-			pCodecs[i]->hda_set_analog_cd_passthrough(enable, gain);
+			pCodecs[i]->set_analog_cd_passthrough(enable, gain);
 		}
 	}
 }

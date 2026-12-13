@@ -322,44 +322,44 @@ public:
     ~HDA_Codec();
 
 	STDMETHODIMP_(NTSTATUS) InitializeCodec();
-	STDMETHODIMP_(ULONG) hda_send_verb(
+	STDMETHODIMP_(ULONG) send_verb(
         ULONG Node,
         ULONG Verb,
         ULONG Payload
     );
 
-	STDMETHODIMP_(NTSTATUS) hda_initialize_audio_function_group(ULONG afg_node_number); 
-	STDMETHODIMP_(UCHAR) hda_get_node_type(ULONG node);
-	STDMETHODIMP_(ULONG) hda_get_node_connection_entries(ULONG node, ULONG connection_entries_number);
+	STDMETHODIMP_(NTSTATUS) initialize_audio_function_group(ULONG afg_node_number); 
+	STDMETHODIMP_(UCHAR) get_node_type(ULONG node);
+	STDMETHODIMP_(ULONG) get_node_connection_entries(ULONG node, ULONG connection_entries_number);
 
-	STDMETHODIMP_(NTSTATUS) hda_initialize_output_pin(ULONG pin_node_number, HDA_NODE_PATH& path);
-	STDMETHODIMP_(void) hda_initialize_audio_output(ULONG output_node_number, HDA_NODE_PATH& path);
-	STDMETHODIMP_(void) hda_initialize_audio_mixer(ULONG audio_mixer_node_number, HDA_NODE_PATH& path);
-	STDMETHODIMP_(void) hda_initialize_audio_selector(ULONG audio_selector_node_number, HDA_NODE_PATH& path);
+	STDMETHODIMP_(NTSTATUS) initialize_output_pin(ULONG pin_node_number, HDA_NODE_PATH& path);
+	STDMETHODIMP_(void) initialize_audio_output(ULONG output_node_number, HDA_NODE_PATH& path);
+	STDMETHODIMP_(void) initialize_audio_mixer(ULONG audio_mixer_node_number, HDA_NODE_PATH& path);
+	STDMETHODIMP_(void) initialize_audio_selector(ULONG audio_selector_node_number, HDA_NODE_PATH& path);
 
-	STDMETHODIMP_(NTSTATUS) hda_initialize_input_pin(ULONG pin_node_number, HDA_INPUT_PATH& path);
-	STDMETHODIMP_(BOOLEAN) hda_find_input_path_from_adc(ULONG adc_nid, ULONG target_pin_nid, HDA_INPUT_PATH& path);
-	STDMETHODIMP_(void) hda_initialize_audio_input_node(ULONG adc_nid, HDA_INPUT_PATH& path);
+	STDMETHODIMP_(NTSTATUS) initialize_input_pin(ULONG pin_node_number, HDA_INPUT_PATH& path);
+	STDMETHODIMP_(BOOLEAN) find_input_path_from_adc(ULONG adc_nid, ULONG target_pin_nid, HDA_INPUT_PATH& path);
+	STDMETHODIMP_(void) initialize_audio_input_node(ULONG adc_nid, HDA_INPUT_PATH& path);
 
-	STDMETHODIMP_(BOOLEAN) hda_is_headphone_connected(void);
-	STDMETHODIMP_(void) hda_check_headphone_connection_change(void);
+	STDMETHODIMP_(BOOLEAN) is_headphone_connected(void);
+	STDMETHODIMP_(void) check_headphone_connection_change(void);
 
-	STDMETHODIMP_(void) hda_set_gain(BOOLEAN isInput, ULONG pathType, ULONG gain, UCHAR ch, BOOLEAN mute);
-	STDMETHODIMP_(void) hda_set_input_source(ULONG path_type);
-	STDMETHODIMP_(void) hda_set_analog_cd_passthrough(BOOLEAN enable, UCHAR gain);
-	STDMETHODIMP_(void) hda_set_node_gain(ULONG node, ULONG node_type, ULONG capabilities, ULONG gain, UCHAR ch, BOOLEAN mute, UCHAR index = 0);
+	STDMETHODIMP_(void) set_gain(BOOLEAN isInput, ULONG pathType, ULONG gain, UCHAR ch, BOOLEAN mute);
+	STDMETHODIMP_(void) set_input_source(ULONG path_type);
+	STDMETHODIMP_(void) set_analog_cd_passthrough(BOOLEAN enable, UCHAR gain);
+	STDMETHODIMP_(void) set_node_gain(ULONG node, ULONG node_type, ULONG capabilities, ULONG gain, UCHAR ch, BOOLEAN mute, UCHAR index = 0);
 
-	STDMETHODIMP_(UCHAR) hda_is_supported_channel_size(UCHAR size);
-	STDMETHODIMP_(UCHAR) hda_is_supported_sample_rate(ULONG sample_rate);
-	STDMETHODIMP_(ULONG) hda_get_sample_capabilities(BOOLEAN isInput);
-	STDMETHODIMP_(void) hda_get_supported_formats(BOOLEAN isInput, PHDA_FORMAT_LIST pFormats);
+	STDMETHODIMP_(UCHAR) is_supported_channel_size(UCHAR size);
+	STDMETHODIMP_(UCHAR) is_supported_sample_rate(ULONG sample_rate);
+	STDMETHODIMP_(ULONG) get_sample_capabilities(BOOLEAN isInput);
+	STDMETHODIMP_(void) get_supported_formats(BOOLEAN isInput, PHDA_FORMAT_LIST pFormats);
 	static void BuildFormatListFromCaps(ULONG sample_caps, PHDA_FORMAT_LIST pFormats);
 	
-	STDMETHODIMP_(void) hda_enable_pin_input(ULONG pin_node, BOOLEAN is_microphone);
-	STDMETHODIMP_(void) hda_enable_pin_output(ULONG pin_node, BOOLEAN is_headphone);
-	STDMETHODIMP_(void) hda_disable_pin(ULONG pin_node);
+	STDMETHODIMP_(void) enable_pin_input(ULONG pin_node, BOOLEAN is_microphone);
+	STDMETHODIMP_(void) enable_pin_output(ULONG pin_node, BOOLEAN is_headphone);
+	STDMETHODIMP_(void) disable_pin(ULONG pin_node);
 
-	STDMETHODIMP_(USHORT) hda_return_sound_data_format(ULONG sample_rate, ULONG channels, ULONG bits_per_sample);
+	STDMETHODIMP_(USHORT) return_sound_data_format(ULONG sample_rate, ULONG channels, ULONG bits_per_sample);
 	STDMETHODIMP_(NTSTATUS) ProgramDataFormat(
 	IN  DWORD dwSampleRate,
 	IN  USHORT			Channels,

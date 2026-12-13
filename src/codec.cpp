@@ -2461,66 +2461,6 @@ STDMETHODIMP_(BOOLEAN) HDA_Codec::is_headphone_connected ( void ) {
 }
 
 
-inline STDMETHODIMP_(USHORT) HDA_Codec::return_sound_data_format
-(ULONG sample_rate, ULONG channels, ULONG bits_per_sample)
-{
-	USHORT data_format = 0;
-
-	//channels
-	data_format = (USHORT)((channels-1) & 0xf);
-
-	//bits per sample
-	if(bits_per_sample==16) {
-		data_format |= ((0x1)<<4);
-	}
-	else if(bits_per_sample==20) {
-		data_format |= ((0x2)<<4);
-	}
-	else if(bits_per_sample==24) {
-		data_format |= ((0x3)<<4);
-	}
-	else if(bits_per_sample==32) {
-		data_format |= ((0x4)<<4);
-	}
-
-	//sample rate
-	if (sample_rate == 48000) {
-		data_format |= ((0x0)<<8);
-	}
-	//24000 is supported as a stream rate but NOT a codec format
-	else if(sample_rate==16000) {
-		data_format |= ((0x2)<<8);
-	}
-	else if(sample_rate==8000) {
-		data_format |= ((0x5)<<8);
-	}
-	else if(sample_rate==44100) {
-		data_format |= ((0x40)<<8);
-	}
-	else if(sample_rate==22050) {
-		data_format |= ((0x41)<<8);
-	}
-	else if(sample_rate==11025) {
-		data_format |= ((0x43)<<8);
-	}
-	else if(sample_rate==96000) {
-		data_format |= ((0x8)<<8);
-	}
-	else if(sample_rate==32000) {
-		data_format |= ((0xA)<<8);
-	}
-	else if(sample_rate==88200) {
-		data_format |= ((0x48)<<8);
-	}
-	else if(sample_rate==176400) {
-		data_format |= ((0x58)<<8);
-	}
-	else if(sample_rate==192000) {
-		data_format |= ((0x18)<<8);
-	}
-	return data_format;
-}
-
 STDMETHODIMP_(void) HDA_Codec::shutdown(BOOLEAN down)
 {
 	InShutdown = down;	

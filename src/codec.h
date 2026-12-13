@@ -359,7 +359,6 @@ public:
 	STDMETHODIMP_(void) enable_pin_output(ULONG pin_node, BOOLEAN is_headphone);
 	STDMETHODIMP_(void) disable_pin(ULONG pin_node);
 
-	STDMETHODIMP_(USHORT) return_sound_data_format(ULONG sample_rate, ULONG channels, ULONG bits_per_sample);
 	STDMETHODIMP_(NTSTATUS) ProgramDataFormat(
 	IN  DWORD dwSampleRate,
 	IN  USHORT			Channels,

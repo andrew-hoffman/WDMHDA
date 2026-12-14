@@ -140,6 +140,10 @@ SOURCE=.\minwave.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\pciconfig.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\registry.cpp
 # End Source File
 # End Group

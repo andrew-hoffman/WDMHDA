@@ -22,5 +22,6 @@ SOURCES=\
 		codec.cpp       \
         mintopo.cpp     \
         minwave.cpp     \
+        pciconfig.cpp   \
         registry.cpp    \
         HDA.rc

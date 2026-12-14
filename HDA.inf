@@ -1,4 +1,4 @@
-;Drew Does what Intel isn't
+; Drew Does what Intel isn't
 ;
 ; Module Name:
 ;    HDA.INF
@@ -46,32 +46,30 @@ AddService=,0x2
 %Creative.DeviceDesc%=HDA_Creative, PCI\VEN_1102&DEV_0005
 ;; Sound Blaster X-Fi Xtreme Audio (CA0110)
 %Creative.DeviceDesc%=HDA_Creative, PCI\VEN_1102&DEV_0009
+;; Sound Blaster Recon3D / Z / Audigy FX (SB1570)
+%Creative.DeviceDesc%=HDA_Creative, PCI\VEN_1102&DEV_0012
 
 ;;============================================================================
 ;; Intel
 ;;============================================================================
 [Intel]
-;; ICH6
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_2668
-;; ICH7
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_27D8
-;; 631xESB/632xESB
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_269A
-;; ICH8
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_284B
-;; ICH9
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_2911
+;; ICH
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_2668 ; ICH6
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_27D8 ; ICH7
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_269A ; 631xESB/632xESB
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_284B ; ICH8
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_2911 ; ICH9
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_293E
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_293F
-;; ICH10
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_3A3E
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_3A3E ; ICH10
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_3A6E
 ;; 5 Series / 3400 Series
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_3B56
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_3B56 ; PCH
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_3B57 ; PCH2
 ;; SCH / Poulsbo / Atom
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_811B
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_080A
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_0F04
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_0F04 ; Bay Trail
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_2284
 ;; 6 Series / C200 / Cougar Point
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_1C20
@@ -86,14 +84,16 @@ AddService=,0x2
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_9C20
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_9C21
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_9CA0
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_7270 ; MacBookPro9,2
 ;; Wellsburg / X99
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_8D20
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_8D21
-;; 100/200/300/400/500/600/700 Series / Skylake / Kaby / Coffee / Comet / Alder / Raptor Lake
+;; 100 / 200 / 300 / 400 / 500 / 600 / 700 Series PCH
+;; Skylake / Kaby / Coffee / Comet / Alder / Raptor Lake
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A170
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_9D70
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A171
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_9D71
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A171 ; Kaby Lake
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_9D71 ; Kaby Lake
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A1F0
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A270
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A2F0
@@ -117,71 +117,109 @@ AddService=,0x2
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_4B58
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_5A98
 %Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_1A98
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_3198
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_7A50
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_3198 ; Gemini Lake
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_38C8 ; Jasper Lake
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_7A50 ; Raptor Lake
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_7AD0 ; Alder Lake-S
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_54C8 ; Alder Lake-N
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_51CD ; Alder Lake-P
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_51C9 ; Alder Lake-PS
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_51CA ; Raptor Lake-P
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_51CB ; Raptor Lake-P
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_7E28 ; Meteor Lake
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_7F50 ; Arrow Lake-S
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_7728 ; Arrow Lake
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A828 ; Lunar Lake-P
 ;; Intel HDMI Audio
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_0A0C
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_0C0C
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_0D0C
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_160C
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_0A0C ; Haswell-ULT
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_0C0C ; Xeon E3 1200 V3/V4
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_0D0C ; Crystalwell
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_160C ; Broadwell-U
 
 ;;============================================================================
 ;; AMD / ATI
 ;;============================================================================
 [AMD]
-;; ATI SB450
-%AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1002&DEV_437B
-;; ATI SB600 / SB700 / SB800
-%AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1002&DEV_4383
-;; AMD Hudson
-%AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1022&DEV_780D
-;; AMD Ryzen
-%AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1022&DEV_1457
+;; ATI/AMD Chipsets
+%AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1002&DEV_437B ; ATI SB450
+%AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1002&DEV_4383 ; ATI SB600 / SB700 / SB800
+%AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1022&DEV_780D ; AMD Hudson
+%AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1022&DEV_1457 ; AMD Ryzen
 %AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1022&DEV_1487
-;; AMD APU
-%AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1022&DEV_157A
+%AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1022&DEV_157A ; AMD APU
 %AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1022&DEV_15E3
 ;; ATI / AMD HDMI / Display Audio
 %AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_0002
 %AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_1308
 %AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_157A
 %AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_15B3
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_15DE ; Raven Ridge
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_7919 ; RS690
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_793B ; RS600
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_960F ; RS780
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_970F ; RS880
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_9840 ; Kabini
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_9902 ; Trinity
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA00 ; R600
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA08 ; RV630
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA10 ; RV610
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA18 ; RV670
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA20 ; RV635
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA28 ; RV620
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA30 ; RV770
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA38 ; RV730
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA40 ; RV710
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA48 ; RV740
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA50 ; RV870
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA58 ; RV840
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA60 ; RV830
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA68 ; RV810
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA80 ; RV970
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA88 ; RV940
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA90 ; RV930
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA98 ; RV910
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AAA0 ; R1000
+%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AAB0 ; Oland
 
 ;;============================================================================
 ;; NVIDIA
 ;;============================================================================
 [NVIDIA]
-;; MCP51
-%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_026C
-;; MCP55
-%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0371
-;; MCP61
-%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_03E4
+;; Nvidia Chipsets
+%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_026C ; MCP51
+%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0371 ; MCP55
+%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_03E4 ; MCP61
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_03F0
-;; MCP65
-%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_044A
+%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_044A ; MCP65
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_044B
-;; MCP67
-%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_055C
+%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_055C ; MCP67
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_055D
-;; MCP77
-%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0774
+%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0774 ; MCP77
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0775
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0776
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0777
-;; MCP73
-%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_07FC
+%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_07FC ; MCP73
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_07FD
-;; MCP79
-%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0AC0
+%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0AC0 ; MCP79
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0AC1
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0AC2
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0AC3
-;; MCP89
-%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0D94
+%NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0D94 ; MCP89
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0D95
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0D96
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0D97
+;; NVIDIA HDMI / Display Audio
+%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BE2 ; 0BE2
+%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BE3 ; 0BE3
+%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BE4 ; 0BE4
+%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BE5 ; GT100
+%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BE9 ; GT106
+%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BEA ; GT108
+%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BEB ; GT104
+%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BEE ; GT116
+%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0E08 ; GF119
+%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0E09 ; GF110
+%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0E0C ; GF110
 
 ;;============================================================================
 ;; VIA
@@ -705,12 +743,12 @@ HKR,Settings,UseSPDIF,0x00010001,1
 HKR,Settings,UseDisabledPins,0x00010001,0
 HKR,Settings,UseDmaPos,0x00010001,0
 
-; Allow 96 khz audio. Works on 98 but lowers performance
+;; Allow 96 khz audio. Works on 98 but lowers performance
 HKR,Settings,AllowHighRate,0x00010001,0
-; Allow 32-bit bit-depth. Does NOT work on 98!! needs >= 2k SP3
-; And it still won't work if your audio codec does not support it
+;; Allow up to 32-bit bit-depth. Does NOT work on 98!! needs >= 2k SP3
+;; And it still won't work if your audio codec does not support it
 HKR,Settings,AllowHighDepth,0x00010001,0
-; Allow blind probe of all 16 codec slots if STATESTS is 0 (off by default to prevent hangs)
+;; Allow blind probe of all 16 codec slots if STATESTS is 0 (off by default to prevent hangs)
 HKR,Settings,AllowBlindProbe,0x00010001,0
 
 [DestinationDirs]
@@ -797,4 +835,4 @@ KSCATEGORY_TOPOLOGY="{DDA54A40-1E4C-11D1-A050-405705C10000}"
 KSNAME_Wave="Wave"
 KSNAME_Topology="Topology"
 
-sndblst.SvcDesc="HD Audio Driver Service"
+sndblst.SvcDesc="HD Audio Dri

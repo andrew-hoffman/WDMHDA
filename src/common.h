@@ -673,6 +673,7 @@ private:
 		IN UCHAR codec_number,
 		IN PCSTR interfaceName
 	);
+	STDMETHODIMP_(NTSTATUS) InitPciConfig(void);
 	STDMETHODIMP_(NTSTATUS) ReadWriteConfigSpace(
     IN PDEVICE_OBJECT  DeviceObject,
     IN ULONG  ReadOrWrite,  // 0 for read, 1 for write

@@ -63,6 +63,7 @@ Remove the HD Audio Controller device in Device Manager and restart. You may the
 - Jack retasking is not supported. All jacks will be set as outputs if they can be. Only Front outputs are currently enabled, Rear and Surround will be silent. Connecting headphones will mute the speaker outputs, but line-outs will not be muted unless they are the only output.
 - HDMI audio requires support from the display driver to enable the transmission of audio packets. This is only supported for a few AMD video cards with use of Velocity9x versions 1.3.0 or newer.
 - Analog CD audio may not be mixed into the audio output. Use the steps described above to enable Digital Audio Extraction instead.
+- DRM Protected Audio path is not supported for Windows XP. I don't believe this can be added to an unsigned driver 
 - DOS Sound Blaster emulation is normally provided by Microsoft's WDM emulator `SBEMUL.SYS` which only supports 8-bit stereo digital sound and General MIDI but does not emulate OPL. You can use @sdz_mods 's VOPL3 to add OPL emulation for DOS. DOSBox can also be used to run games with OPL emulation. There is a patched version of SBEMUL available from SweetLow aka @LordOfMice which will support 16-bit digital sound (high DMA the same as low DMA).
 
 

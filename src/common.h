@@ -141,20 +141,24 @@ typedef struct _HDA_FORMAT_LIST {
 #define HDA_OUTPUT_NODE 0x1
 #define HDA_INPUT_NODE 0x2
 
-/* PCI space */
+// PCI space
 #define HDA_PCIREG_TCSEL 0x44
 
-//Defines for Intel SCH HDA snoop control
-#define INTEL_SCH_HDA_DEVC 0x78
-#define INTEL_SCH_HDA_DEVC_NOSNOOP (1<<11)
+// PCI Capability IDs & PCIe Device Control
+#define PCI_CAP_ID_POWER            0x01
+#define PCI_CAP_ID_MSI              0x05
+#define PCI_CAP_ID_PCIE             0x10
 
-/* Defines for ATI HD Audio support in SB450 south bridge */
+#define PCI_PCIE_DEVCTL_OFFSET      0x08
+#define PCI_PCIE_DEVCTL_NOSNOOP     (1 << 11)
+
+// Defines for ATI HD Audio support in SB450 south bridge
 #define ATI_SB450_HDAUDIO_MISC_CNTR2_ADDR 0x42
 //disable non-snoop on ALL transactions
 //see p.230 of AMD SB600 Register Reference Guide
 #define ATI_SB450_HDAUDIO_ENABLE_SNOOP 0x03 
 
-/* Defines for Nvidia HDA support */
+// Defines for Nvidia HDA support
 #define NVIDIA_HDA_TRANSREG_ADDR 0x4e
 #define NVIDIA_HDA_ENABLE_COHBITS 0x0f
 
@@ -684,6 +688,8 @@ private:
 
 	STDMETHODIMP_(NTSTATUS) WriteConfigSpaceByte(UCHAR offset, UCHAR andByte, UCHAR orByte);
 	STDMETHODIMP_(NTSTATUS) WriteConfigSpaceWord(UCHAR offset, USHORT andWord, USHORT orWord);
+	STDMETHODIMP_(UCHAR) FindPciCapability(UCHAR targetCapId);
+	STDMETHODIMP_(NTSTATUS) DisablePcieNoSnoop(void);
 
 	//Registry manipulation
 	STDMETHODIMP_(NTSTATUS) WriteHardwareIdsToRegistry(

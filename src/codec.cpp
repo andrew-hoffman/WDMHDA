@@ -271,7 +271,7 @@ HDA_Codec::~HDA_Codec()
  *****************************************************************************
  */
 
-STDMETHODIMP_(NTSTATUS) HDA_Codec::InitializeCodec()
+STDMETHODIMP HDA_Codec::InitializeCodec()
 {
     PAGED_CODE ();
 
@@ -332,7 +332,7 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::InitializeCodec()
  *****************************************************************************
  */
 
-STDMETHODIMP_(NTSTATUS) HDA_Codec::initialize_audio_function_group(ULONG afg_node_number) {
+STDMETHODIMP HDA_Codec::initialize_audio_function_group(ULONG afg_node_number) {
 	PAGED_CODE ();
 	HDA_NODE_PATH path;
 
@@ -766,41 +766,46 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::initialize_audio_function_group(ULONG afg_nod
 
 	for (idx = 0; idx < pin_digital_count; ++idx) {
 		DbgPrint("\nDigital output ");
-		initialize_output_pin(pin_digital_nodes[idx], path);
-		if (out_paths.count < MAX_OUTPUT_PATHS) {
-			out_paths.paths[out_paths.count++] = path;
+		if (NT_SUCCESS(initialize_output_pin(pin_digital_nodes[idx], path))) {
+			if (out_paths.count < MAX_OUTPUT_PATHS) {
+				out_paths.paths[out_paths.count++] = path;
+			}
 		}
 	}
 
 	for (idx = 0; idx < speaker_count; ++idx) {
 		DbgPrint("\nSpeaker output ");
-		initialize_output_pin(speaker_nodes[idx], path);
-		if (out_paths.count < MAX_OUTPUT_PATHS) {
-			out_paths.paths[out_paths.count++] = path;
+		if (NT_SUCCESS(initialize_output_pin(speaker_nodes[idx], path))) {
+			if (out_paths.count < MAX_OUTPUT_PATHS) {
+				out_paths.paths[out_paths.count++] = path;
+			}
 		}
 	}
 
 	for (idx = 0; idx < headphone_count; ++idx) {
 		DbgPrint("\nHeadphone output ");
-		initialize_output_pin(headphone_nodes[idx], path);
-		if (out_paths.count < MAX_OUTPUT_PATHS) {
-			out_paths.paths[out_paths.count++] = path;
+		if (NT_SUCCESS(initialize_output_pin(headphone_nodes[idx], path))) {
+			if (out_paths.count < MAX_OUTPUT_PATHS) {
+				out_paths.paths[out_paths.count++] = path;
+			}
 		}
 	}
 
 	for (idx = 0; idx < lineout_count; ++idx) {
 		DbgPrint("\nLine output ");
-		initialize_output_pin(lineout_nodes[idx], path);
-		if (out_paths.count < MAX_OUTPUT_PATHS) {
-			out_paths.paths[out_paths.count++] = path;
+		if (NT_SUCCESS(initialize_output_pin(lineout_nodes[idx], path))) {
+			if (out_paths.count < MAX_OUTPUT_PATHS) {
+				out_paths.paths[out_paths.count++] = path;
+			}
 		}
 	}
 
 	for (idx = 0; idx < dock_lineout_count; ++idx) {
 		DbgPrint("\nDock Line output ");
-		initialize_output_pin(dock_lineout_nodes[idx], path);
-		if (out_paths.count < MAX_OUTPUT_PATHS) {
-			out_paths.paths[out_paths.count++] = path;
+		if (NT_SUCCESS(initialize_output_pin(dock_lineout_nodes[idx], path))) {
+			if (out_paths.count < MAX_OUTPUT_PATHS) {
+				out_paths.paths[out_paths.count++] = path;
+			}
 		}
 	}
 	
@@ -921,21 +926,11 @@ STDMETHODIMP_(ULONG) HDA_Codec::get_node_connection_entries
 }
 
 //Initialize an output pin widget, then everything else in its path
-STDMETHODIMP_(NTSTATUS) HDA_Codec::initialize_output_pin
-( ULONG pin_node_number, HDA_NODE_PATH& path)
-{
+STDMETHODIMP HDA_Codec::initialize_output_pin(ULONG pin_node_number, HDA_NODE_PATH& path){
     PAGED_CODE ();
-
-    NTSTATUS ntStatus = STATUS_SUCCESS;
 	
-	//save type of path so we can find which is headphone and which is speaker later
-	ULONG pin_config = send_verb(pin_node_number, 0xF1C, 0x00);
-	path.path_type = (pin_config >> 20) & 0xF;
-	BOOLEAN is_headphone = ( ((pin_config >> 20) & 0xF) == HDA_PIN_HEADPHONE_OUT);
-	ULONG caps = send_verb(pin_node_number, 0xF00, 0x09);
-
-    DOUT (DBG_PRINT, ("[HDA_Codec::initialize_output_pin] 0x%x", pin_node_number));
-	//reset variables of first path
+	DOUT (DBG_PRINT, ("[HDA_Codec::initialize_output_pin] 0x%x", pin_node_number));
+	//clear path variables
 	path.audio_output_node_number = 0;
 	path.audio_output_node_sample_capabilities = 0;
 	path.audio_output_node_stream_format_capabilities = 0;
@@ -943,6 +938,25 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::initialize_output_pin
 	path.output_amp_node_capabilities = 0;
 	path.mute_amp_node_number = 0;
 	path.mute_amp_node_capabilities = 0;
+	
+	length_of_node_path = 0;
+	ULONG connection_index = 0;
+	
+	//check node has connections first
+	send_verb(pin_node_number, 0x701, connection_index);
+	ULONG first_connected_node_number = get_node_connection_entries(pin_node_number, connection_index);
+	
+	if (first_connected_node_number == 0) {
+		DOUT (DBG_PRINT, ("HDA CODEC ERROR: Output pin 0x%x connects nowhere 0x%x", 
+		pin_node_number, first_connected_node_number));
+		return STATUS_NOT_FOUND;
+	}
+	
+	//save type of path so we can find which is headphone and which is speaker later
+	ULONG pin_config = send_verb(pin_node_number, 0xF1C, 0x00);
+	path.path_type = (pin_config >> 20) & 0xF;
+	BOOLEAN is_headphone = ( ((pin_config >> 20) & 0xF) == HDA_PIN_HEADPHONE_OUT);
+	ULONG caps = send_verb(pin_node_number, 0xF00, 0x09);
 	
 	if (!isRealtek){
 		//turn on power for PIN First
@@ -1011,10 +1025,6 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::initialize_output_pin
 		path.mute_amp_node_capabilities = pin_output_amp_capabilities;
 	}
 
-	//start enabling path of nodes backwards from the output pin
-	length_of_node_path = 0;
-	ULONG connection_index = 0;
-
 	// Dell Precision M4800: ALC292/ALC3226 headphone pin 0x15 must use
 	// its second connection (0x0d -> DAC 0x03). The first is the speaker path.
 	if ((codec_quirks & HDA_QUIRK_ALC292_DELL_M4800) &&
@@ -1025,30 +1035,28 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::initialize_output_pin
 		connection_index = 1;
 	}
 
-	send_verb(pin_node_number, 0x701, connection_index);
-	ULONG first_connected_node_number = get_node_connection_entries(pin_node_number, connection_index);
-
+		//start enabling path of nodes backwards from the output pin
 	ULONG type_of_first_connected_node = get_node_type(first_connected_node_number);
 
-	if(type_of_first_connected_node==HDA_WIDGET_AUDIO_OUTPUT) {
-		initialize_audio_output(first_connected_node_number, path);
+	if (type_of_first_connected_node == HDA_WIDGET_AUDIO_OUTPUT) {
+		return initialize_audio_output(first_connected_node_number, path);
 	}
-	else if(type_of_first_connected_node == HDA_WIDGET_AUDIO_MIXER) {
-		initialize_audio_mixer(first_connected_node_number, path);
+	else if (type_of_first_connected_node == HDA_WIDGET_AUDIO_MIXER) {
+		return initialize_audio_mixer(first_connected_node_number, path);
 	}
-	else if(type_of_first_connected_node == HDA_WIDGET_AUDIO_SELECTOR) {
-		initialize_audio_selector(first_connected_node_number, path);
+	else if (type_of_first_connected_node == HDA_WIDGET_AUDIO_SELECTOR) {
+		return initialize_audio_selector(first_connected_node_number, path);
 	}
 	else {
 		DOUT (DBG_PRINT, ("HDA CODEC ERROR: PIN 0x%x connects to invalid node 0x%x type 0x%x", 
 			pin_node_number, first_connected_node_number, type_of_first_connected_node));
 		return STATUS_INVALID_DEVICE_REQUEST;
 	}
-	return ntStatus;
 }
 
 //Initialize an Audio Output Converter (DAC)
-STDMETHODIMP_(void) HDA_Codec::initialize_audio_output(ULONG output_node_number, HDA_NODE_PATH& path) {
+STDMETHODIMP HDA_Codec::initialize_audio_output(ULONG output_node_number, HDA_NODE_PATH& path) {
+	
 	PAGED_CODE ();
 	DOUT (DBG_PRINT, ("Initializing Audio Output 0x%x", output_node_number));
 	path.audio_output_node_number = output_node_number;
@@ -1134,15 +1142,16 @@ STDMETHODIMP_(void) HDA_Codec::initialize_audio_output(ULONG output_node_number,
 	DOUT (DBG_PRINT, ("Stream Format Capabilites: 0x%x", path.audio_output_node_stream_format_capabilities));
 	DOUT (DBG_PRINT, ("Volume node: 0x%x", path.output_amp_node_number));
 	DOUT (DBG_PRINT, ("Volume capabilities: 0x%x", path.output_amp_node_capabilities));
+	
+	return STATUS_SUCCESS;
 }
 
-STDMETHODIMP_(void) HDA_Codec::initialize_audio_mixer
-(ULONG audio_mixer_node_number, HDA_NODE_PATH& path)
+STDMETHODIMP HDA_Codec::initialize_audio_mixer (ULONG audio_mixer_node_number, HDA_NODE_PATH& path)
 {
 	PAGED_CODE ();
 	if(length_of_node_path>=10) {
 		DOUT (DBG_PRINT,("HDA CODEC ERROR: node connection path too long"));
-		return;
+		return STATUS_UNSUCCESSFUL;
 	}
 	DOUT (DBG_PRINT,("Initializing Audio Mixer 0x%x", audio_mixer_node_number));
 
@@ -1216,28 +1225,30 @@ STDMETHODIMP_(void) HDA_Codec::initialize_audio_mixer
 
 	//continue in path
 	length_of_node_path++;
-	if(type_of_first_connected_node == HDA_WIDGET_AUDIO_OUTPUT) {
-		initialize_audio_output(first_connected_node_number, path);
+	if (type_of_first_connected_node == HDA_WIDGET_AUDIO_OUTPUT) {
+		return initialize_audio_output(first_connected_node_number, path);
 	}
-	else if(type_of_first_connected_node == HDA_WIDGET_AUDIO_MIXER) {
-		initialize_audio_mixer(first_connected_node_number, path);
+	else if (type_of_first_connected_node == HDA_WIDGET_AUDIO_MIXER) {
+		return initialize_audio_mixer(first_connected_node_number, path);
 	}
-	else if(type_of_first_connected_node == HDA_WIDGET_AUDIO_SELECTOR) {
-		initialize_audio_selector(first_connected_node_number, path);
+	else if (type_of_first_connected_node == HDA_WIDGET_AUDIO_SELECTOR) {
+		return initialize_audio_selector(first_connected_node_number, path);
 	}
 	else {
 		DOUT (DBG_PRINT,("HDA ERROR: Mixer 0x%x connects to invalid node 0x%x type 0x%x", 
 			audio_mixer_node_number, first_connected_node_number, type_of_first_connected_node));
+		return STATUS_INVALID_DEVICE_REQUEST;
 	}
+	return STATUS_SUCCESS;
 }
 
-STDMETHODIMP_(void) HDA_Codec::initialize_audio_selector
+STDMETHODIMP HDA_Codec::initialize_audio_selector
 (ULONG audio_selector_node_number, HDA_NODE_PATH& path)
 {
 	PAGED_CODE ();
 	if(length_of_node_path >= 10) {
 		DOUT (DBG_PRINT,("HDA ERROR: too long path"));
-	return;
+	return STATUS_UNSUCCESSFUL;
 	}
 	DOUT (DBG_PRINT,("Initializing Audio Selector 0x%x", audio_selector_node_number));
 
@@ -1311,18 +1322,20 @@ STDMETHODIMP_(void) HDA_Codec::initialize_audio_selector
 			input_amp_capabilities, 250, 3, FALSE, (UCHAR)conn_idx);
 	}
 	if(type_of_first_connected_node == HDA_WIDGET_AUDIO_OUTPUT) {
-		initialize_audio_output(first_connected_node_number, path);
+		return initialize_audio_output(first_connected_node_number, path);
 	}
 	else if(type_of_first_connected_node == HDA_WIDGET_AUDIO_MIXER) {
-		initialize_audio_mixer(first_connected_node_number, path);
+		return initialize_audio_mixer(first_connected_node_number, path);
 	}
 	else if(type_of_first_connected_node == HDA_WIDGET_AUDIO_SELECTOR) {
-		initialize_audio_selector(first_connected_node_number, path);
+		return initialize_audio_selector(first_connected_node_number, path);
 	}
 	else {
 		DOUT (DBG_PRINT,("HDA ERROR: Selector 0x%x connects to invalid node 0x%x type 0x%x",
-			audio_selector_node_number, first_connected_node_number, type_of_first_connected_node));			
+			audio_selector_node_number, first_connected_node_number, type_of_first_connected_node));
+		return STATUS_UNSUCCESSFUL;
 	}
+	return STATUS_SUCCESS;
 }
 
 /*****************************************************************************
@@ -1462,7 +1475,7 @@ STDMETHODIMP_(BOOLEAN) HDA_Codec::find_input_path_from_adc(
  *   0xF00/0x0D (Input Amp Caps)      - gain/step/mute capabilities for input amp
  *   0xF00/0x12 (Output Amp Caps)     - gain/step/mute capabilities for output amp
  */
-STDMETHODIMP_(NTSTATUS) HDA_Codec::initialize_input_pin(
+STDMETHODIMP HDA_Codec::initialize_input_pin(
 	ULONG pin_nid, HDA_INPUT_PATH& path)
 {
 	PAGED_CODE();
@@ -1640,11 +1653,10 @@ STDMETHODIMP_(void) HDA_Codec::initialize_audio_input_node(ULONG adc_nid, HDA_IN
 /*****************************************************************************
  * HDA_Codec::ProgramDataFormat
  *****************************************************************************
- * Programs the sample rate for all outputs paths in the codec 
+ * Programs the sample rate for all input or output paths in the codec 
  * If the rate cannot be programmed, the routine returns STATUS_UNSUCCESSFUL.
- * input parameter ignored for now
  */
-STDMETHODIMP_(NTSTATUS) HDA_Codec::ProgramDataFormat
+STDMETHODIMP HDA_Codec::ProgramDataFormat
 (
     IN  DWORD           dwSampleRate,
 	IN  USHORT			Channels,
@@ -1730,10 +1742,7 @@ STDMETHODIMP_(NTSTATUS) HDA_Codec::ProgramDataFormat
 		return STATUS_NOT_SUPPORTED;
 	}
 
-
-
 	USHORT format = return_sound_data_format(dwSampleRate, Channels, BitDepth);
-
 
 	DOUT (DBG_VSR, ("Sound data format 0x%X", format));
 

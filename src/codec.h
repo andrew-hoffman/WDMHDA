@@ -321,23 +321,23 @@ public:
     explicit HDA_Codec(BOOLEAN useSpdif, BOOLEAN useAltOut, UCHAR num, ULONG pci_sid, IAdapterCommon* adapter);
     ~HDA_Codec();
 
-	STDMETHODIMP_(NTSTATUS) InitializeCodec();
+	STDMETHODIMP InitializeCodec();
 	STDMETHODIMP_(ULONG) send_verb(
         ULONG Node,
         ULONG Verb,
         ULONG Payload
     );
 
-	STDMETHODIMP_(NTSTATUS) initialize_audio_function_group(ULONG afg_node_number); 
+	STDMETHODIMP initialize_audio_function_group(ULONG afg_node_number); 
 	STDMETHODIMP_(UCHAR) get_node_type(ULONG node);
 	STDMETHODIMP_(ULONG) get_node_connection_entries(ULONG node, ULONG connection_entries_number);
 
-	STDMETHODIMP_(NTSTATUS) initialize_output_pin(ULONG pin_node_number, HDA_NODE_PATH& path);
-	STDMETHODIMP_(void) initialize_audio_output(ULONG output_node_number, HDA_NODE_PATH& path);
-	STDMETHODIMP_(void) initialize_audio_mixer(ULONG audio_mixer_node_number, HDA_NODE_PATH& path);
-	STDMETHODIMP_(void) initialize_audio_selector(ULONG audio_selector_node_number, HDA_NODE_PATH& path);
+	STDMETHODIMP initialize_output_pin(ULONG pin_node_number, HDA_NODE_PATH& path);
+	STDMETHODIMP initialize_audio_output(ULONG output_node_number, HDA_NODE_PATH& path);
+	STDMETHODIMP initialize_audio_mixer(ULONG audio_mixer_node_number, HDA_NODE_PATH& path);
+	STDMETHODIMP initialize_audio_selector(ULONG audio_selector_node_number, HDA_NODE_PATH& path);
 
-	STDMETHODIMP_(NTSTATUS) initialize_input_pin(ULONG pin_node_number, HDA_INPUT_PATH& path);
+	STDMETHODIMP initialize_input_pin(ULONG pin_node_number, HDA_INPUT_PATH& path);
 	STDMETHODIMP_(BOOLEAN) find_input_path_from_adc(ULONG adc_nid, ULONG target_pin_nid, HDA_INPUT_PATH& path);
 	STDMETHODIMP_(void) initialize_audio_input_node(ULONG adc_nid, HDA_INPUT_PATH& path);
 
@@ -359,7 +359,7 @@ public:
 	STDMETHODIMP_(void) enable_pin_output(ULONG pin_node, BOOLEAN is_headphone);
 	STDMETHODIMP_(void) disable_pin(ULONG pin_node);
 
-	STDMETHODIMP_(NTSTATUS) ProgramDataFormat(
+	STDMETHODIMP ProgramDataFormat(
 	IN  DWORD dwSampleRate,
 	IN  USHORT			Channels,
 	IN  USHORT			BitDepth,

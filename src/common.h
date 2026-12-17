@@ -652,9 +652,9 @@ private:
     BYTE                    MixerSettings[DSP_MIX_MAXREGS];
 
 	// ISR diagnostic counters (incremented in InterruptServiceRoutine)
-	ULONG                   m_IrqStreamCount;
-	ULONG                   m_IrqCtrlCount;
-	ULONG                   m_IrqNoneCount;
+	volatile ULONG          m_IrqStreamCount;
+	volatile ULONG          m_IrqCtrlCount;
+	volatile ULONG          m_IrqNoneCount;
 
 	//Jack Polling state
 	KTIMER JackPollTimer;

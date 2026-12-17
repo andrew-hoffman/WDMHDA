@@ -1575,8 +1575,15 @@ CAdapterCommon::MixerReset (void)
 HDA_INTERRUPT_TYPE CAdapterCommon::AcknowledgeIRQ()
 {
     ULONG intsts = readULONG(0x24);
+	
+	/*
+	* Bits in INTSTS:
+	* 31 = global interrupt (OR of all other bits)
+	* 30 = controller interrupt
+	* 0..29 = stream engines 0-29
+	*/
 
-	if (intsts == 0xFFFFFFFF) {
+	if (intsts == 0xFFFFFFFFUL) {
 		//Device glitch, MMIO Bus Error or controller shut down.
 		DOUT(DBG_PRINT, ("**Glitch IRQ"));
         return HDAINT_NONE;
@@ -1585,11 +1592,10 @@ HDA_INTERRUPT_TYPE CAdapterCommon::AcknowledgeIRQ()
 		//IRQ is NOT ours unless GIS=1
 		return HDAINT_NONE;
 	}
+ 
+	HDA_INTERRUPT_TYPE result = HDAINT_NONE;
 
-	BOOLEAN streamSeen = FALSE;
-    BOOLEAN ctrlSeen   = FALSE;
-
-    /* ---- Stream interrupts ---- */
+    // Stream interrupts
     ULONG streamMask = intsts & 0x3FFFFFFF; // bits 0-29
 
     for (UCHAR stream = 0; stream < 30; ++stream) {
@@ -1603,53 +1609,54 @@ HDA_INTERRUPT_TYPE CAdapterCommon::AcknowledgeIRQ()
 
 					// If this is not a stream we manage, quiesce it
 					if (   (stream != FirstOutputStream) 
-						&& (stream != FirstInputStream) ) {
-
+						&& (stream != FirstInputStream) ) {						
 						UCHAR ctl = readUCHAR(HDA_STREAMBASE(stream) + 0);
 						ctl &= ~(SDCTL_RUN | SDCTL_IE);
 						writeUCHAR(HDA_STREAMBASE(stream) + 0, ctl);
+						DOUT(DBG_PRINT, ("Unexpected Stream %d IRQ: INTSTS=%08lX", 
+							stream, intsts));
 					}
 
-				streamSeen = TRUE;
+				result = HDAINT_STREAM;
 			}
         }
     }
 
-    /* ---- Controller interrupts ---- */
+    //Controller interrupts if GIS bit 30 is on
+	if (intsts & (1UL << 30)) {
+		
+		//RIRB
+		UCHAR rirbsts = readUCHAR(0x5D);
+		if (rirbsts & 0x05) { // response interrupt or overrun
+			writeUCHAR(0x5D, rirbsts);
+			if (result == HDAINT_NONE)
+				result = HDAINT_CONTROLLER;
+		}
 
-    /* RIRB */
-    UCHAR rirbsts = readUCHAR(0x5D);
-    if (rirbsts & 0x05)   // response interrupt or overrun
-    {
-        writeUCHAR(0x5D, rirbsts);
-        ctrlSeen = TRUE;
-    }
+		//CORB Fatal Error
+		UCHAR corbsts = readUCHAR(0x4D);
+		if (corbsts & 0x01) { // memory error
+			writeUCHAR(0x4D, corbsts);
+			if (result == HDAINT_NONE)
+				result = HDAINT_CONTROLLER;
+		}
 
-    /* CORB Fatal Error */
-    UCHAR corbsts = readUCHAR(0x4D);
-    if (corbsts & 0x01)   // memory error
-    {
-        writeUCHAR(0x4D, corbsts);
-        ctrlSeen = TRUE;
-    }
+		//STATESTS
+		USHORT statests = readUSHORT(0x0E);
+		if (statests) { //link status change
+			writeUSHORT(0x0E, statests);
+			if (result == HDAINT_NONE)
+				result = HDAINT_CONTROLLER;
+		}
+	}
 
-    /* STATESTS */
-    USHORT statests = readUSHORT(0x0E);
-    if (statests)
-    {
-        writeUSHORT(0x0E, statests);
-        ctrlSeen = TRUE;
-    }
-
-    if (streamSeen)
-        return HDAINT_STREAM;
-
-    if (ctrlSeen)
+	if (result == HDAINT_NONE) {
+        // GIS was set but nothing decoded; claim to avoid spinning
+        DOUT(DBG_PRINT, ("Unexpected IRQ: INTSTS=%08lX", intsts));
         return HDAINT_CONTROLLER;
+    }
 
-    // GIS was set but nothing decoded. claim and move on
-    DOUT(DBG_PRINT, ("Unexpected IRQ: INTSTS=%08lX", intsts));
-    return HDAINT_CONTROLLER;
+    return result;
 }
 
 /*****************************************************************************

@@ -11,7 +11,7 @@ Signature="$CHICAGO$"
 Class=MEDIA
 ClassGUID={4d36e96c-e325-11ce-bfc1-08002be10318}
 provider=%MFG%
-DriverVer=11/30/2026,5.00.2195.27
+DriverVer=12/21/2026,5.00.2195.28
 
 [SourceDisksNames]
 222=%DiskDescription%,,,
@@ -838,4 +838,4 @@ KSCATEGORY_TOPOLOGY="{DDA54A40-1E4C-11D1-A050-405705C10000}"
 KSNAME_Wave="Wave"
 KSNAME_Topology="Topology"
 
-sndblst.SvcDesc="HD Audio Dri
+sndblst.SvcDesc="HD Audio Driver Service"

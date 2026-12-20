@@ -750,8 +750,9 @@ HKR,Settings,AllowHighRate,0x00010001,0
 HKR,Settings,AllowHighDepth,0x00010001,0
 ;; Allow blind probe of all 16 codec slots if STATESTS is 0 (off by default to prevent hangs)
 HKR,Settings,AllowBlindProbe,0x00010001,0
-;; Force 10ms timer polling mode instead of hardware IRQ (off by default if an IRQ is assigned;
-;; automatically enabled if no IRQ resource is assigned by the OS)
+;; Force 10ms timer polling mode instead of hardware IRQ
+;; off by default if an IRQ is assigned
+;; automatically enabled if no IRQ resource is assigned by the OS
 HKR,Settings,PollingMode,0x00010001,0
 
 [DestinationDirs]

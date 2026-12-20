@@ -91,6 +91,7 @@ HDA_SETTINGS Registry::ReadSettings (IN PDEVICE_OBJECT Fdo){
     settings.allowHighRate       = ReadBoolean(Fdo, L"AllowHighRate",       FALSE);
     settings.allowHighDepth      = ReadBoolean(Fdo, L"AllowHighDepth",      FALSE);
     settings.allowBlindProbe     = ReadBoolean(Fdo, L"AllowBlindProbe",     FALSE);
+    settings.pollingMode         = ReadBoolean(Fdo, L"PollingMode",         FALSE);
 	settings.isWin2kOrLater		 = DetectOsVersion();
 
     return settings;

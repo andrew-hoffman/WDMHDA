@@ -22,6 +22,7 @@ typedef struct _REG_BOOL_SETTING
 		BOOLEAN allowHighRate;
 		BOOLEAN allowHighDepth;
 		BOOLEAN allowBlindProbe;
+		BOOLEAN pollingMode;
 		BOOLEAN isWin2kOrLater;
 		//BOOLEAN hasSSE2;
 	} HDA_SETTINGS, *PHDA_SETTINGS;

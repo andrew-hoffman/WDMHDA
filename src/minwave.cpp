@@ -96,9 +96,12 @@ ProcessResources
 	// 
 	NTSTATUS ntStatus = STATUS_SUCCESS;
 
-	if  ( (countMemory < 1) || (countIRQ < 1) ) {
+	if (countMemory < 1) {
         _DbgPrintF(DEBUGLVL_TERSE,("Expected device resources not found!"));
         return STATUS_DEVICE_CONFIGURATION_ERROR;
+    }
+    if (countIRQ < 1) {
+        _DbgPrintF(DEBUGLVL_TERSE,("No IRQ resource in wave resource list - polling mode expected"));
     }
 
 	//Create the two DMA channel objects

@@ -592,6 +592,7 @@ StartDevice
 
 /*****************************************************************************
  * AssignResources()
+	add the available resources to the subdevice lists
  *****************************************************************************/
 NTSTATUS
 AssignResources
@@ -650,15 +651,19 @@ AssignResources
 
     if (hdaMemIndex == (ULONG)-1)
     {
-        DOUT (DBG_ERROR, ("AssignResources: Insufficient resources - no 16KB HDA memory BAR found!"));
+        DOUT (DBG_ERROR, ("AssignResources: Insufficient resources. No 16KB HDA memory BAR found!"));
         ntStatus = STATUS_INSUFFICIENT_RESOURCES;
     }
 	
-	//TODO: Polling mode and/or MSI support if OS doesn't assign an interrupt
     else if (countIRQ < 1)
     {
-        DOUT (DBG_ERROR, ("AssignResources: Insufficient resources - no IRQ found!"));
-        ntStatus = STATUS_INSUFFICIENT_RESOURCES;
+        DOUT (DBG_SYSINFO, ("AssignResources: Memory %d (16KB) but no IRQ (polling mode)", hdaMemIndex));
+        if (countMemory > 1 || countIO > 0)
+        {
+            DOUT (DBG_SYSINFO, ("AssignResources: Filtering out extra resources (Memory: %d, IO: %d)",
+                                countMemory, countIO));
+        }
+        ntStatus = STATUS_SUCCESS;
     }
     else
     {
@@ -692,8 +697,7 @@ AssignResources
     }
 
     *ResourceListWave = NULL;
-    if (NT_SUCCESS(ntStatus))
-    {
+    if (NT_SUCCESS(ntStatus)) {
         ntStatus =
             PcNewResourceSublist
             (
@@ -701,16 +705,19 @@ AssignResources
                 NULL,
                 PagedPool,
                 ResourceList,
-                2
+                countIRQ >= 1 ? 2 : 1
             );
 
         if (NT_SUCCESS(ntStatus))
-        {
+		{
             SUCCEEDS((*ResourceListWave)->
                 AddMemoryFromParent(ResourceList, hdaMemIndex));
 
-            SUCCEEDS((*ResourceListWave)->
-                AddInterruptFromParent(ResourceList, 0));
+            if (countIRQ >= 1)
+			{
+                SUCCEEDS((*ResourceListWave)->
+                    AddInterruptFromParent(ResourceList, 0));
+            }
         }
     }
 	
@@ -760,7 +767,7 @@ AssignResources
                 NULL,
                 PagedPool,
                 ResourceList,
-                2
+                countIRQ >= 1 ? 2 : 1
             );
 
         if (NT_SUCCESS(ntStatus))
@@ -768,8 +775,11 @@ AssignResources
             SUCCEEDS((*ResourceListAdapter)->
                 AddMemoryFromParent(ResourceList, hdaMemIndex));
 
-            SUCCEEDS((*ResourceListAdapter)->
-                AddInterruptFromParent(ResourceList, 0));
+            if (countIRQ >= 1)
+            {
+                SUCCEEDS((*ResourceListAdapter)->
+                    AddInterruptFromParent(ResourceList, 0));
+            }
         }
     }
 

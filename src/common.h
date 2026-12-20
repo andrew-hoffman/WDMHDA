@@ -667,6 +667,14 @@ private:
 	KEVENT JackPollWorkerIdleEvent;
 	BOOLEAN JackPollTimerStarted;
 
+	// Stream Polling state (used when no IRQ is assigned or PollingMode is enabled)
+	KTIMER StreamPollTimer;
+	KDPC StreamPollDpc;
+	KSPIN_LOCK StreamPollLock;
+	ULONG m_PollingActiveStreams;
+	BOOLEAN m_bStreamPollTimerActive;
+	BOOLEAN m_bPollingMode;
+
     HDA_INTERRUPT_TYPE AcknowledgeIRQ
     (   void
     );
@@ -708,6 +716,16 @@ private:
 		PVOID
 	);
 	static STDMETHODIMP_(VOID) JackPollWorker(PVOID Context);
+
+	STDMETHODIMP_(VOID) StartStreamPolling(IN BOOLEAN In);
+	STDMETHODIMP_(VOID) StopStreamPolling(IN BOOLEAN In);
+	STDMETHODIMP_(VOID) StopAllStreamPolling(void);
+	static STDMETHODIMP_(VOID) StreamPollDpcRoutine(
+		KDPC*,
+		PVOID DeferredContext,
+		PVOID,
+		PVOID
+	);
 
 	STDMETHODIMP_(USHORT) hda_setup_bdl(
 		PDMACHANNEL    DmaChannel, 

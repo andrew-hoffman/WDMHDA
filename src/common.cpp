@@ -108,6 +108,13 @@ CAdapterCommon::Init
 	JackPollWorkQueued = 0;
 	JackPollTimerStarted = FALSE;
 
+	m_bPollingMode = FALSE;
+	m_PollingActiveStreams = 0;
+	m_bStreamPollTimerActive = FALSE;
+	KeInitializeSpinLock(&StreamPollLock);
+	KeInitializeTimer(&StreamPollTimer);
+	KeInitializeDpc(&StreamPollDpc, StreamPollDpcRoutine, this);
+
 	//Make sure cache line size set in FDO device object matches HDA requirement
     DOUT(DBG_SYSINFO, ("Initial FDO align was %d", 
 				DeviceObject -> AlignmentRequirement));
@@ -420,41 +427,56 @@ CAdapterCommon::Init
     // Initialize the device power state.
     //
     m_PowerState = PowerDeviceD0;
-  
-    //
-    // Hook up the interrupt.
-    //
-    ntStatus = PcNewInterruptSync(				// See portcls.h
-					&m_pInterruptSync,          // Save object ptr
-					NULL,                       // OuterUnknown(optional).
-					ResourceList,               // He gets IRQ from ResourceList.
-					0,                          // Resource Index
-					InterruptSyncModeNormal     // Run ISRs once until we get SUCCESS
-               );
 
-	if (!NT_SUCCESS(ntStatus) || m_pInterruptSync == NULL) {
-			DbgPrint("PcNewInterruptSync failed: 0x%X\n", ntStatus);
-			return ntStatus;
-	}
+	BOOLEAN hasIrq = (ResourceList->NumberOfInterrupts() > 0);
+	m_bPollingMode = (Settings.pollingMode || !hasIrq) ? TRUE : FALSE;
 
-    //  run this ISR first
-
-    ntStatus = m_pInterruptSync->RegisterServiceRoutine(InterruptServiceRoutine,PVOID(this),FALSE);
-
-    if (!NT_SUCCESS(ntStatus)) {
-		DbgPrint("RegisterServiceRoutine failed: 0x%X\n", ntStatus);
-		m_pInterruptSync->Release();
+	if (m_bPollingMode) {
 		m_pInterruptSync = NULL;
-		return ntStatus;
+		DbgPrint("HDA: Polling mode enabled (%s)\n",
+			hasIrq ? "PollingMode registry key" : "no IRQ assigned");
 	}
-       
-	ntStatus = m_pInterruptSync->Connect();
+	if (hasIrq) {
+		//
+		// Hook up the interrupt (if there is one)
+		//
+		ntStatus = PcNewInterruptSync(				// See portcls.h
+						&m_pInterruptSync,          // Save object ptr
+						NULL,                       // OuterUnknown(optional).
+						ResourceList,               // He gets IRQ from ResourceList.
+						0,                          // Resource Index
+						InterruptSyncModeNormal     // Run ISRs once until we get SUCCESS
+				   );
 
-	if (!NT_SUCCESS(ntStatus)) {
-		DbgPrint("InterruptSync->Connect failed: 0x%X\n", ntStatus);
-		m_pInterruptSync->Release();
-		m_pInterruptSync = NULL;
-		return ntStatus;
+		if (!NT_SUCCESS(ntStatus) || m_pInterruptSync == NULL) {
+				DbgPrint("PcNewInterruptSync failed: 0x%X\n", ntStatus);
+				if (!m_bPollingMode)
+					return ntStatus;
+				else return STATUS_SUCCESS; //not fatal if in polling mode
+		}
+
+		//  run this ISR first
+		ntStatus = m_pInterruptSync->RegisterServiceRoutine(InterruptServiceRoutine,PVOID(this),FALSE);
+
+		if (!NT_SUCCESS(ntStatus)) {
+			DbgPrint("RegisterServiceRoutine failed: 0x%X\n", ntStatus);
+			m_pInterruptSync->Release();
+			m_pInterruptSync = NULL;
+			if (!m_bPollingMode)
+				return ntStatus;
+			else return STATUS_SUCCESS; //not fatal if in polling mode
+		}
+		   
+		ntStatus = m_pInterruptSync->Connect();
+
+		if (!NT_SUCCESS(ntStatus)) {
+			DbgPrint("InterruptSync->Connect failed: 0x%X\n", ntStatus);
+			m_pInterruptSync->Release();
+			m_pInterruptSync = NULL;
+			if (!m_bPollingMode)
+				return ntStatus;
+			else return STATUS_SUCCESS; //not fatal if in polling mode
+		}
 	}
 
 	// Jack polling is deferred until a stream is created in minwave.cpp
@@ -486,6 +508,7 @@ CAdapterCommon::~CAdapterCommon (void)
 		}
 	}
 
+	StopAllStreamPolling();
 	StopJackPolling();
 
 	// Prevent the ISR from accessing codecs, DMA buffers, or MMIO during teardown.
@@ -556,7 +579,8 @@ CAdapterCommon::~CAdapterCommon (void)
 		MmUnmapIoSpace(m_pHDARegisters, memLength);
 		m_pHDARegisters = NULL; // Ensure the pointer is set to NULL after unmapping
 	}
-
+	
+	// finally, release Portcls objects
     if (m_pPortWave)
     {
         m_pPortWave->Release();
@@ -1112,48 +1136,54 @@ CAdapterCommon::TryInitializeCodecSlot(
 	IN UCHAR codec_number,
 	IN PCSTR interfaceName
 )
-{
+{	
+	if (codecCount >= ARRAY_COUNT(pCodecs) || codec_number > 15) {
+		DOUT(DBG_ERROR, ("Too many codecs found! %d %d",
+			codecCount, codec_nummber));
+		return STATUS_UNSUCCESSFUL;
+	}
+	
+	// read vendor ID from this codec slot
 	ULONG codec_id = hda_send_verb(codec_number, 0, 0xF00, 0);
 
 	DOUT (DBG_SYSINFO, ("Codec %d response 0x%X", codec_number, codec_id));
 
-	if((codec_id == 0x0) || (codec_id == 0xFFFFFFFF) || (codec_id == STATUS_UNSUCCESSFUL)) {
+	if((codec_id == 0x0) || (codec_id == 0xFFFFFFFF) 
+		|| (codec_id == STATUS_UNSUCCESSFUL)) {
 		return STATUS_UNSUCCESSFUL;
 	}
 
-	DOUT (DBG_SYSINFO, ("HDA: Codec %d VID/PID: %08X %s communication interface", codec_number, codec_id, interfaceName));
+	DOUT (DBG_SYSINFO, ("HDA: Codec %d VID/PID: %08X %s communication interface",
+	codec_number, codec_id, interfaceName));
 	
-	//TODO: arrow anti-pattern
+	//create and initialize codec object
+	HDA_Codec* pCodec = 
+		new(NonPagedPool) HDA_Codec(Settings.useSPDIF, Settings.useAltOut, codec_number, pci_sid, this);
 
-	//create and initialize codec object and pack into array
-	if (codecCount < ARRAY_COUNT(pCodecs)) {
-
-		HDA_Codec* pCodec = 
-			new(NonPagedPool) HDA_Codec(Settings.useSPDIF, Settings.useAltOut, codec_number, pci_sid, this);
-
-		if (pCodec) {
-			pCodecs[codecCount++] = pCodec;
-			NTSTATUS status = pCodec->InitializeCodec();
-			if (!NT_SUCCESS(status)) {
-				// If initialization failed, clear the codec slot then keep trying other codecs
-				codecCount--;
-				pCodecs[codecCount] = NULL;
-				delete pCodec;
-				return STATUS_UNSUCCESSFUL;
-			} else {
-				NTSTATUS registryStatus = WriteHardwareIdsToRegistry(pCodec);
-				if (!NT_SUCCESS(registryStatus)) {
-					DOUT(DBG_ERROR, (
-						"Unable to save HDA hardware IDs to the device registry key: 0x%08X",
-						registryStatus));
-				}
-				return status;
-			}
-		} else {
-			return STATUS_INSUFFICIENT_RESOURCES;
-		}
+	if (!pCodec){
+		DOUT(DBG_ERROR, ("Could not create codec object!"));
+		return STATUS_INSUFFICIENT_RESOURCES;
 	}
-	return STATUS_UNSUCCESSFUL;
+	
+	pCodecs[codecCount++] = pCodec;
+	NTSTATUS status = pCodec->InitializeCodec();
+	
+	if (!NT_SUCCESS(status)) {
+		// If initialization failed, clear the codec slot then keep trying other codecs
+		codecCount--;
+		pCodecs[codecCount] = NULL;
+		delete pCodec;
+		return STATUS_UNSUCCESSFUL;
+	}
+	
+	//save codec hardware IDs in device key for display in control panel object
+	NTSTATUS registryStatus = WriteHardwareIdsToRegistry(pCodec);
+	if (!NT_SUCCESS(registryStatus)) {
+		DOUT(DBG_ERROR, (
+			"Unable to save HDA hardware IDs to the device registry key: 0x%08X",
+			registryStatus));
+	}
+	return status;
 }
 
 
@@ -1927,6 +1957,7 @@ CAdapterCommon::PowerChangeState
                 // cached and the hardware restored upon entering D0 (or D1 conceivably).
 
 				//TODO: actually put the hardware into a lower power state here
+				StopAllStreamPolling();
 
 				//put all codecs in shutdown (not ok to touch the hardware)
 				for (i = 0; i < codecCount; i++) {
@@ -1945,6 +1976,7 @@ CAdapterCommon::PowerChangeState
                 // hardware accesses and restore the hardware upon returning to D0 (or D1).
 
 				//TODO: actually put the hardware into a lower power state here
+				StopAllStreamPolling();
                 
                 // Save the new state.
                 m_PowerState = NewState.DeviceState;
@@ -2119,6 +2151,9 @@ STDMETHODIMP CAdapterCommon::hda_stop_stream (BOOLEAN In) {
 
 	//clear error bits
 	writeUCHAR(StreamBase + 0x03, 0x1C);
+	if (m_bPollingMode) {
+		StopStreamPolling(In);
+	}
 	DOUT (DBG_SYSINFO, ("HDA: IRQ counts (stream=%lu ctrl=%lu none=%lu)",
 		m_IrqStreamCount, m_IrqCtrlCount, m_IrqNoneCount));
     return ntStatus;
@@ -2145,14 +2180,17 @@ STDMETHODIMP_(void) CAdapterCommon::hda_start_sound(BOOLEAN In) {
 		if (In) {
 			//tag with input stream tag, no other options
 			writeUCHAR(StreamBase + 0x02, (HDA_INPUT_STREAM_TAG << 4) | 0x0);
-
-			//start capturing input stream with BDL IOC interrupts
-			writeUCHAR(StreamBase + 0x00, 0x06);
 		} else {
 			//tag with output stream tag, set stream to output if it is bidi
 			writeUCHAR(StreamBase + 0x02, (HDA_OUTPUT_STREAM_TAG << 4) | 0x8);
+		}
 
-			//start playing stream with BDL IOC interrupts
+		if (m_bPollingMode) {
+			// Start stream without BDL IOC interrupts; timer DPC will service it
+			writeUCHAR(StreamBase + 0x00, SDCTL_RUN);
+			StartStreamPolling(In);
+		} else {
+			// Start stream with BDL IOC interrupts
 			writeUCHAR(StreamBase + 0x00, 0x06);
 		}
     } else {
@@ -2181,6 +2219,9 @@ STDMETHODIMP_(void) CAdapterCommon::hda_stop_sound(BOOLEAN In) {
 	}
 	if((readUCHAR(StreamBase + 0x00) & 0x2)==0x2) {
 		DOUT (DBG_ERROR, ("HDA: can not stop stream"));
+	}
+	if (m_bPollingMode) {
+		StopStreamPolling(In);
 	}
 	DOUT (DBG_SYSINFO, ("HDA: stopped stream pos %d (IRQ stream=%lu ctrl=%lu none=%lu)",
 		readULONG(StreamBase + 0x04), m_IrqStreamCount, m_IrqCtrlCount, m_IrqNoneCount));
@@ -2292,10 +2333,12 @@ STDMETHODIMP CAdapterCommon::hda_setup_stream_descriptor(
 	DOUT(DBG_SYSINFO, ("rirb sts %X",rirbsts));
 	writeUCHAR(0x5D, 0x5);
 	
-	//global interrupt enable
-	setULONGBit(0x20, 1UL << 31 );
-	//enable interrupts from the stream
-	setULONGBit(0x20, 1UL << (in ? FirstInputStream : FirstOutputStream) );
+	if (!m_bPollingMode) {
+		//global interrupt enable
+		setULONGBit(0x20, 1UL << 31 );
+		//enable interrupts from the stream
+		setULONGBit(0x20, 1UL << (in ? FirstInputStream : FirstOutputStream) );
+	}
 
 	// Memory Fence: Ensures all flushes are globally visible 
 	// before the ISR/DPC returns
@@ -2581,6 +2624,85 @@ STDMETHODIMP_(void) CAdapterCommon::StopJackPolling()
     DOUT(DBG_SYSINFO, ("WDMHDA: HP polling STOP (wasSet=%lu wait=0x%08lX)", wasSet ? 1UL : 0UL, st));
 
 	//delete the work queue item??
+}
+
+/*****************************************************************************
+ * Stream Polling (10ms timer DPC fallback when no IRQ or PollingMode=1)
+ *****************************************************************************/
+STDMETHODIMP_(void) CAdapterCommon::StreamPollDpcRoutine(
+	KDPC*,
+	PVOID DeferredContext,
+	PVOID,
+	PVOID
+)
+{
+	CAdapterCommon* self = (CAdapterCommon*)DeferredContext;
+	if (!self) {
+		return;
+	}
+
+	if (!self->m_bStreamPollTimerActive || self->m_PollingActiveStreams == 0) {
+		return;
+	}
+
+	if (self->m_pPortWave && self->m_pServiceGroupWave) {
+		self->m_pPortWave->Notify(self->m_pServiceGroupWave);
+	}
+}
+
+STDMETHODIMP_(void) CAdapterCommon::StartStreamPolling(IN BOOLEAN In)
+{
+	KIRQL oldIrql;
+	ULONG mask = In ? 0x02UL : 0x01UL;
+
+	KeAcquireSpinLock(&StreamPollLock, &oldIrql);
+	m_PollingActiveStreams |= mask;
+	if (!m_bStreamPollTimerActive) {
+		m_bStreamPollTimerActive = TRUE;
+		LARGE_INTEGER due;
+		due.QuadPart = -100000; // 10ms in 100ns relative units
+		KeSetTimerEx(&StreamPollTimer, due, 10, &StreamPollDpc);
+	}
+	KeReleaseSpinLock(&StreamPollLock, oldIrql);
+}
+
+STDMETHODIMP_(void) CAdapterCommon::StopStreamPolling(IN BOOLEAN In)
+{
+	KIRQL oldIrql;
+	BOOLEAN cancelTimer = FALSE;
+	ULONG mask = In ? 0x02UL : 0x01UL;
+
+	KeAcquireSpinLock(&StreamPollLock, &oldIrql);
+	m_PollingActiveStreams &= ~mask;
+	if (m_PollingActiveStreams == 0 && m_bStreamPollTimerActive) {
+		m_bStreamPollTimerActive = FALSE;
+		cancelTimer = TRUE;
+	}
+	KeReleaseSpinLock(&StreamPollLock, oldIrql);
+
+	if (cancelTimer) {
+		KeCancelTimer(&StreamPollTimer);
+		KeRemoveQueueDpc(&StreamPollDpc);
+	}
+}
+
+STDMETHODIMP_(void) CAdapterCommon::StopAllStreamPolling(void)
+{
+	KIRQL oldIrql;
+	BOOLEAN cancelTimer = FALSE;
+
+	KeAcquireSpinLock(&StreamPollLock, &oldIrql);
+	m_PollingActiveStreams = 0;
+	if (m_bStreamPollTimerActive) {
+		m_bStreamPollTimerActive = FALSE;
+		cancelTimer = TRUE;
+	}
+	KeReleaseSpinLock(&StreamPollLock, oldIrql);
+
+	if (cancelTimer) {
+		KeCancelTimer(&StreamPollTimer);
+		KeRemoveQueueDpc(&StreamPollDpc);
+	}
 }
 
 

@@ -230,7 +230,8 @@ NTSTATUS
 CMiniportWaveCyclicHDA::
 ValidateFormat
 (
-    IN      PKSDATAFORMAT   Format
+    IN      PKSDATAFORMAT   Format,
+	IN		BOOLEAN 		isCapture
 )
 {
     PAGED_CODE();
@@ -286,8 +287,7 @@ ValidateFormat
     {
         ntStatus = STATUS_SUCCESS;
 		
-		//TODO: this doesn't know the differnce between input and output rates
-		if (AdapterCommon->hda_is_supported_sample_rate(waveFormat->nSamplesPerSec)) {
+		if (AdapterCommon->is_supported_sample_rate(waveFormat->nSamplesPerSec, isCapture)) {
 			ntStatus = STATUS_SUCCESS;
 		} else {
 			_DbgPrintF(DEBUGLVL_VERBOSE, 
@@ -1016,7 +1016,7 @@ STDMETHODIMP CMiniportWaveCyclicHDA::NewStream
     // Determine if the data format is valid.
     //
 
-    ntStatus = ValidateFormat(DataFormat);
+    ntStatus = ValidateFormat(DataFormat, isCapture);
 
 	if (!NT_SUCCESS(ntStatus)) {
 		_DbgPrintF( DEBUGLVL_VERBOSE, 
@@ -1302,82 +1302,73 @@ SetFormat
     _DbgPrintF(DEBUGLVL_VERBOSE,("[CMiniportWaveCyclicStreamHDA::SetFormat]"));
 
     NTSTATUS ntStatus = STATUS_INVALID_DEVICE_REQUEST;
+	
+	//can't change format while stream is running
+    if (State == KSSTATE_RUN) return STATUS_UNSUCCESSFUL;
+		
+	ntStatus = Miniport->ValidateFormat(Format, isCapture);
+	if (!NT_SUCCESS(ntStatus)) return ntStatus;
+	
+	PWAVEFORMATEX waveFormat = PWAVEFORMATEX(Format + 1);
+	
+	// keep previous BDL if it is valid & same sample rate etc. 
+	BOOLEAN formatChanged = 
+		   (FormatSampleRate != waveFormat->nSamplesPerSec) 
+		|| (FormatBitDepth != waveFormat->wBitsPerSample) 
+		|| (FormatChannels != waveFormat->nChannels);
 
-	//TODO: i made another arrow antipattern
+	if (formatChanged) {
+		FormatDirty = TRUE;
+	}
+	
+	_DbgPrintF(DEBUGLVL_VERBOSE,("  %d hz %d bit %d ch",
+		waveFormat->nSamplesPerSec,
+		waveFormat->wBitsPerSample,
+		waveFormat->nChannels));
+	
+	if (FormatDirty) {
+		
+		//set up the BDL
+		
+		//set notification frequency first if blank
+		if (!Miniport->NotificationInterval) {
+			ULONG framingSize = 0;
+			SetNotificationFreq(10, &framingSize);
+		}	
 
-    if(State != KSSTATE_RUN) //can't change format while stream is running
-    {
-        ntStatus = Miniport->ValidateFormat(Format);
-    
-        PWAVEFORMATEX waveFormat = PWAVEFORMATEX(Format + 1);
-    
-        if (NT_SUCCESS(ntStatus))
-        {
-            PWAVEFORMATEX waveFormat = PWAVEFORMATEX(Format + 1);
-			
-			// keep previous BDL if it is valid & same sample rate etc. 
-			BOOLEAN formatChanged = 
-				   (FormatSampleRate != waveFormat->nSamplesPerSec) 
-				|| (FormatBitDepth != waveFormat->wBitsPerSample) 
-				|| (FormatChannels != waveFormat->nChannels);
-
-			if (formatChanged) {
-				FormatDirty = TRUE;
-			}
-			
-            _DbgPrintF(DEBUGLVL_VERBOSE,("  %d hz %d bit %d ch",
+		BdlEntries = Miniport->AdapterCommon->hda_setup_bdl(
+				DmaChannel,
+				isCapture,
 				waveFormat->nSamplesPerSec,
 				waveFormat->wBitsPerSample,
-				waveFormat->nChannels));
-			
-			if (FormatDirty) {
-				
-				//set up the BDL
-				
-				//set notification frequency first if needed
-				if (!Miniport->NotificationInterval) {
-					ULONG framingSize = 0;
-					SetNotificationFreq(10, &framingSize);
-				}	
+				waveFormat->nChannels,
+				Miniport->NotificationInterval //probably 10 ms
+				);
 
-				BdlEntries = Miniport->AdapterCommon->hda_setup_bdl(
-						DmaChannel,
-						isCapture,
-						waveFormat->nSamplesPerSec,
-						waveFormat->wBitsPerSample,
-						waveFormat->nChannels,
-						Miniport->NotificationInterval //probably 10 ms
-						);
+		if (!BdlEntries) return STATUS_UNSUCCESSFUL;
+		
+		BdlBufferSize = DmaChannel->BufferSize();
+		BdlNotificationInterval = Miniport->NotificationInterval;
 
-				if (BdlEntries) {				
-					BdlBufferSize = DmaChannel->BufferSize();
-					BdlNotificationInterval = Miniport->NotificationInterval;
+		ntStatus = Miniport->AdapterCommon->ProgramDataFormat(
+			waveFormat->nSamplesPerSec,
+			waveFormat->nChannels,
+			waveFormat->wBitsPerSample,
+			isCapture);	
 
-					ntStatus = Miniport->AdapterCommon->ProgramDataFormat(
-						waveFormat->nSamplesPerSec,
-						waveFormat->nChannels,
-						waveFormat->wBitsPerSample,
-						isCapture);	
+		if (NT_SUCCESS(ntStatus)) {
+			FormatDirty = FALSE;
+			FormatSampleRate = waveFormat->nSamplesPerSec;
+			FormatBitDepth = waveFormat->wBitsPerSample;
+			FormatChannels = waveFormat->nChannels;
 
-					if (NT_SUCCESS(ntStatus)) {
-						FormatDirty = FALSE;
-						FormatSampleRate = waveFormat->nSamplesPerSec;
-						FormatBitDepth = waveFormat->wBitsPerSample;
-						FormatChannels = waveFormat->nChannels;
+			//invalidate any previous stream descriptor
+			StreamDescriptorValid = FALSE;
 
-						//invalidate any previous stream descriptor
-						StreamDescriptorValid = FALSE;
-
-						ntStatus = STATUS_SUCCESS;
-					}
-
-				} else {
-					ntStatus = STATUS_UNSUCCESSFUL;
-				}
-			}			
-        }
-    }
-
+			ntStatus = STATUS_SUCCESS;
+		}
+	}
+	
     return ntStatus;
 }
 

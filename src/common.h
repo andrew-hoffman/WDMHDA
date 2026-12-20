@@ -256,9 +256,10 @@ DECLARE_INTERFACE_(IAdapterCommon,IUnknown)
 		IN  BOOLEAN			Input
     )   PURE;
 
-	STDMETHOD_(UCHAR,hda_is_supported_sample_rate)
+	STDMETHOD_(UCHAR,is_supported_sample_rate)
     (   THIS_
-		IN  ULONG           sample_rate
+		IN  ULONG           sample_rate,
+		IN  BOOLEAN			Capture
     )   PURE;
 
 	STDMETHOD_(void,hda_get_supported_formats)
@@ -821,7 +822,7 @@ public:
 	STDMETHODIMP_(void)		hda_stop_sound (IN BOOLEAN In);
 
 	STDMETHODIMP_(void)		hda_check_headphone_connection_change(void);
-	STDMETHODIMP_(UCHAR)	hda_is_supported_sample_rate(ULONG sample_rate);
+	STDMETHODIMP_(UCHAR)	is_supported_sample_rate(ULONG sample_rate, BOOLEAN Capture);
 	STDMETHODIMP_(void)		hda_get_supported_formats(BOOLEAN isInput, PHDA_FORMAT_LIST pFormats);
 	STDMETHODIMP_(void)		hda_enable_pin_output(ULONG codec, ULONG pin_node);
 	STDMETHODIMP_(void)		hda_disable_pin_output(ULONG codec, ULONG pin_node);

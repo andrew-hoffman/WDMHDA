@@ -79,7 +79,8 @@ private:
 
     NTSTATUS ValidateFormat
     (
-        IN      PKSDATAFORMAT   Format
+        IN      PKSDATAFORMAT   Format,
+		IN      BOOLEAN		    isCapture
     );
 
     void BuildPinDataRanges();

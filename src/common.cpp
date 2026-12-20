@@ -1139,7 +1139,7 @@ CAdapterCommon::TryInitializeCodecSlot(
 {	
 	if (codecCount >= ARRAY_COUNT(pCodecs) || codec_number > 15) {
 		DOUT(DBG_ERROR, ("Too many codecs found! %d %d",
-			codecCount, codec_nummber));
+			codecCount, codec_number));
 		return STATUS_UNSUCCESSFUL;
 	}
 	
@@ -1284,12 +1284,15 @@ STDMETHODIMP_(void) CAdapterCommon::hda_check_headphone_connection_change(void) 
 
 
 // Check if (all) codecs support the requested sample rate
-STDMETHODIMP_(UCHAR) CAdapterCommon::hda_is_supported_sample_rate(ULONG sample_rate) {
+STDMETHODIMP_(UCHAR) CAdapterCommon::is_supported_sample_rate
+(ULONG sample_rate, BOOLEAN Capture)
+{
 	if (codecCount == 0) {
 		return FALSE;
 	}
 	for (int i = 0; i < codecCount; i++) {
-		if (pCodecs[i] == NULL || !pCodecs[i]->is_supported_sample_rate(sample_rate)) {
+		if (    pCodecs[i] == NULL 
+			|| !pCodecs[i]->is_supported_sample_rate(sample_rate, Capture)) {
 			return FALSE;
 		}
 	}

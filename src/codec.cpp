@@ -1149,7 +1149,7 @@ STDMETHODIMP HDA_Codec::initialize_audio_output(ULONG output_node_number, HDA_NO
 STDMETHODIMP HDA_Codec::initialize_audio_mixer (ULONG audio_mixer_node_number, HDA_NODE_PATH& path)
 {
 	PAGED_CODE ();
-	if(length_of_node_path>=10) {
+	if(length_of_node_path >= MAX_OUTPUT_HOPS) {
 		DOUT (DBG_PRINT,("HDA CODEC ERROR: node connection path too long"));
 		return STATUS_UNSUCCESSFUL;
 	}
@@ -1246,7 +1246,7 @@ STDMETHODIMP HDA_Codec::initialize_audio_selector
 (ULONG audio_selector_node_number, HDA_NODE_PATH& path)
 {
 	PAGED_CODE ();
-	if(length_of_node_path >= 10) {
+	if(length_of_node_path >= MAX_OUTPUT_HOPS) {
 		DOUT (DBG_PRINT,("HDA ERROR: too long path"));
 	return STATUS_UNSUCCESSFUL;
 	}
@@ -1720,6 +1720,8 @@ STDMETHODIMP HDA_Codec::ProgramDataFormat
 		prev_input_data_format = in_format;
 		return STATUS_SUCCESS;
 	}
+	
+	// Output
 
     WORD     wOldRateReg, wCodecReg;
 	ULONG status = 0;
@@ -1730,13 +1732,13 @@ STDMETHODIMP HDA_Codec::ProgramDataFormat
             return STATUS_UNSUCCESSFUL;
 	}
 
-	if (!is_supported_channel_size((UCHAR)BitDepth) ) {
+	if (!is_supported_channel_size((UCHAR)BitDepth)) {
 		// Not a supported sample rate
 		DOUT (DBG_VSR, ("Bit depth %d not supported by codec", BitDepth));
 		return STATUS_NOT_SUPPORTED;
 	}
 
-	if (!is_supported_sample_rate(dwSampleRate)) {
+	if (!is_supported_sample_rate(dwSampleRate, Input) ) {
 		// Not a supported sample rate
 		DOUT (DBG_VSR, ("Sample rate %d hz not supported by codec", dwSampleRate));
 		return STATUS_NOT_SUPPORTED;
@@ -2083,7 +2085,7 @@ STDMETHODIMP_(void) HDA_Codec::get_supported_formats(BOOLEAN isInput, PHDA_FORMA
 	BuildFormatListFromCaps(caps, pFormats);
 }
 
-STDMETHODIMP_(UCHAR) HDA_Codec::is_supported_sample_rate(ULONG sample_rate) {
+STDMETHODIMP_(UCHAR) HDA_Codec::is_supported_sample_rate(ULONG sample_rate, BOOLEAN Capture) {
 	//sample rate bits in order of spec
 	ULONG sample_rates[11] = 
 	{8000, 11025, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000};
@@ -2101,9 +2103,17 @@ STDMETHODIMP_(UCHAR) HDA_Codec::is_supported_sample_rate(ULONG sample_rate) {
 			//VIA codecs report 0 here, must defer to the pin sample rate support
 	} 
 	
-	//find the union of capabilities of all connected output paths
-	for (ULONG i = 0; i < out_paths.count; ++i){
-		ULONG node_caps = out_paths.paths[i].audio_output_node_sample_capabilities;
+	//find the union of capabilities of all connected paths	
+	ULONG count = Capture ? in_paths.count : out_paths.count;
+	ULONG node_caps;
+		
+	for (ULONG i = 0; i < count; ++i){
+		if (Capture) {
+			node_caps = in_paths.paths[i].audio_input_node_sample_capabilities ;
+		} else {
+			node_caps = out_paths.paths[i].audio_output_node_sample_capabilities;
+		}
+		
 		if (node_caps){
 			//DOUT(DBG_SYSINFO, ("path %d caps %X", i, node_caps));
 			caps &= node_caps;

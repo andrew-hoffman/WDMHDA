@@ -49,6 +49,8 @@ struct IAdapterCommon;
 typedef ULONG (*HDA_SEND_VERB_FUNC)(IAdapterCommon* adapter, ULONG codec, ULONG node, ULONG verb, ULONG command);
 
 #define MAX_OUTPUT_PATHS 16
+#define MAX_OUTPUT_HOPS  10
+
 #define MAX_INPUT_PATHS  4
 #define MAX_INPUT_HOPS   6
 
@@ -84,19 +86,21 @@ typedef struct _HDA_INPUT_HOP {
 } HDA_INPUT_HOP;
 
 // Input path - records one ADC->[mixer/selector...]->pin signal chain.
+// NOTE: first few fields need to be in the same place as the hda_node_path struct
 typedef struct
 {
     ULONG path_type;                    // HDA_PIN_MIC_IN, HDA_PIN_LINE_IN, etc.
+	ULONG audio_input_node_number;      // ADC (audio-input converter) NID
+    ULONG audio_input_node_sample_capabilities;
+    ULONG audio_input_node_stream_format_capabilities;
+	ULONG input_amp_node_number;        // Node used for record level
+    ULONG input_amp_node_capabilities;
+	
+	ULONG input_amp_conn_index;         // Connection index on input_amp_node_number
     ULONG pin_node_number;              // Input pin complex NID
     ULONG adc_conn_index;               // Index on ADC's connection list
     ULONG hop_count;                    // Number of intermediate Mixer/Selector widgets (0 = direct ADC->Pin)
-    HDA_INPUT_HOP hops[MAX_INPUT_HOPS]; // Ordered from ADC-adjacent hop[0] to pin-adjacent hop[hop_count-1]
-    ULONG audio_input_node_number;      // ADC (audio-input converter) NID
-    ULONG audio_input_node_sample_capabilities;
-    ULONG audio_input_node_stream_format_capabilities;
-    ULONG input_amp_node_number;        // Node used for record level
-    ULONG input_amp_node_capabilities;
-    ULONG input_amp_conn_index;         // Connection index on input_amp_node_number
+    HDA_INPUT_HOP hops[MAX_INPUT_HOPS]; // Ordered from ADC-adjacent hop[0] to pin-adjacent hop[hop_count-1]   
 } HDA_INPUT_PATH, *PHDA_INPUT_PATH;
 
 typedef struct _HDA_INPUT_LIST {
@@ -350,7 +354,7 @@ public:
 	STDMETHODIMP_(void) set_node_gain(ULONG node, ULONG node_type, ULONG capabilities, ULONG gain, UCHAR ch, BOOLEAN mute, UCHAR index = 0);
 
 	STDMETHODIMP_(UCHAR) is_supported_channel_size(UCHAR size);
-	STDMETHODIMP_(UCHAR) is_supported_sample_rate(ULONG sample_rate);
+	STDMETHODIMP_(UCHAR) is_supported_sample_rate(ULONG sample_rate, BOOLEAN Capture);
 	STDMETHODIMP_(ULONG) get_sample_capabilities(BOOLEAN isInput);
 	STDMETHODIMP_(void) get_supported_formats(BOOLEAN isInput, PHDA_FORMAT_LIST pFormats);
 	static void BuildFormatListFromCaps(ULONG sample_caps, PHDA_FORMAT_LIST pFormats);

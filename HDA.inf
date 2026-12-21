@@ -43,98 +43,18 @@ AddService=,0x2
 ;;============================================================================
 [Creative]
 ;; Sound Blaster X-Fi SB0770 OEM (EMU20K1 + CA0112)
-%Creative.DeviceDesc%=HDA_Creative, PCI\VEN_1102&DEV_0005
+%Creative.DeviceDesc%=HDA_Creative, PCI\VEN_1102&DEV_0005&CC_0403
 ;; Sound Blaster X-Fi Xtreme Audio (CA0110)
-%Creative.DeviceDesc%=HDA_Creative, PCI\VEN_1102&DEV_0009
+%Creative.DeviceDesc%=HDA_Creative, PCI\VEN_1102&DEV_0009&CC_0403
 ;; Sound Blaster Recon3D / Z / Audigy FX (SB1570)
-%Creative.DeviceDesc%=HDA_Creative, PCI\VEN_1102&DEV_0012
+%Creative.DeviceDesc%=HDA_Creative, PCI\VEN_1102&DEV_0012&CC_0403
 
 ;;============================================================================
 ;; Intel
 ;;============================================================================
 [Intel]
-;; ICH
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_2668 ; ICH6
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_27D8 ; ICH7
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_269A ; 631xESB/632xESB
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_284B ; ICH8
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_2911 ; ICH9
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_293E
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_293F
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_3A3E ; ICH10
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_3A6E
-;; 5 Series / 3400 Series
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_3B56 ; PCH
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_3B57 ; PCH2
-;; SCH / Poulsbo / Atom
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_811B
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_080A
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_0F04 ; Bay Trail
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_2284
-;; 6 Series / C200 / Cougar Point
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_1C20
-;; C600 / X79
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_1D20
-;; 7 Series / Panther Point
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_1E20
-;; 8 Series / Lynx Point
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_8C20
-;; 9 Series / Wildcat Point
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_8CA0
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_9C20
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_9C21
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_9CA0
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_7270 ; MacBookPro9,2
-;; Wellsburg / X99
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_8D20
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_8D21
-;; 100 / 200 / 300 / 400 / 500 / 600 / 700 Series PCH
-;; Skylake / Kaby / Coffee / Comet / Alder / Raptor Lake
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A170
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_9D70
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A171 ; Kaby Lake
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_9D71 ; Kaby Lake
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A1F0
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A270
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A2F0
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A348
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_9DC8
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_02C8
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_06C8
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_F1C8
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A3F0
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_F0C8
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_34C8
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_3DC8
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_4DC8
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A0C8
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_43C8
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_490D
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_7DA0
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_51C8
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_51CC
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_4B55
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_4B58
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_5A98
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_1A98
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_3198 ; Gemini Lake
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_38C8 ; Jasper Lake
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_7A50 ; Raptor Lake
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_7AD0 ; Alder Lake-S
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_54C8 ; Alder Lake-N
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_51CD ; Alder Lake-P
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_51C9 ; Alder Lake-PS
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_51CA ; Raptor Lake-P
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_51CB ; Raptor Lake-P
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_7E28 ; Meteor Lake
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_7F50 ; Arrow Lake-S
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_7728 ; Arrow Lake
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_A828 ; Lunar Lake-P
-;; Intel HDMI Audio
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_0A0C ; Haswell-ULT
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_0C0C ; Xeon E3 1200 V3/V4
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_0D0C ; Crystalwell
-%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&DEV_160C ; Broadwell-U
+;; only one line for compatible IDs
+%Intel.DeviceDesc%=HDA_Intel, PCI\VEN_8086&CC_0403
 
 ;;============================================================================
 ;; AMD / ATI
@@ -149,37 +69,37 @@ AddService=,0x2
 %AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1022&DEV_157A ; AMD APU
 %AMD.DeviceDesc%=HDA_AMD, PCI\VEN_1022&DEV_15E3
 ;; ATI / AMD HDMI / Display Audio
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_0002
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_1308
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_157A
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_15B3
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_15DE ; Raven Ridge
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_7919 ; RS690
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_793B ; RS600
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_960F ; RS780
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_970F ; RS880
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_9840 ; Kabini
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_9902 ; Trinity
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA00 ; R600
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA08 ; RV630
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA10 ; RV610
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA18 ; RV670
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA20 ; RV635
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA28 ; RV620
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA30 ; RV770
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA38 ; RV730
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA40 ; RV710
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA48 ; RV740
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA50 ; RV870
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA58 ; RV840
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA60 ; RV830
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA68 ; RV810
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA80 ; RV970
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA88 ; RV940
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA90 ; RV930
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AA98 ; RV910
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AAA0 ; R1000
-%AMD_Display.DeviceDesc%=HDA_AMD_Display, PCI\VEN_1002&DEV_AAB0 ; Oland
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_0002
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_1308
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_157A
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_15B3
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_15DE ; Raven Ridge
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_7919 ; RS690
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_793B ; RS600
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_960F ; RS780
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_970F ; RS880
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_9840 ; Kabini
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_9902 ; Trinity
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA00 ; R600
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA08 ; RV630
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA10 ; RV610
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA18 ; RV670
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA20 ; RV635
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA28 ; RV620
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA30 ; RV770
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA38 ; RV730
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA40 ; RV710
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA48 ; RV740
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA50 ; RV870
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA58 ; RV840
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA60 ; RV830
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA68 ; RV810
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA80 ; RV970
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA88 ; RV940
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA90 ; RV930
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AA98 ; RV910
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AAA0 ; R1000
+%AMDDisp.DeviceDesc%=HDA_AMDDisp, PCI\VEN_1002&DEV_AAB0 ; Oland
 
 ;;============================================================================
 ;; NVIDIA
@@ -209,37 +129,37 @@ AddService=,0x2
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0D96
 %NVIDIA.DeviceDesc%=HDA_NVIDIA, PCI\VEN_10DE&DEV_0D97
 ;; NVIDIA HDMI / Display Audio
-%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BE2 ; 0BE2
-%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BE3 ; 0BE3
-%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BE4 ; 0BE4
-%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BE5 ; GT100
-%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BE9 ; GT106
-%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BEA ; GT108
-%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BEB ; GT104
-%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0BEE ; GT116
-%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0E08 ; GF119
-%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0E09 ; GF110
-%NVIDIA_Display.DeviceDesc%=HDA_NVIDIA_Display, PCI\VEN_10DE&DEV_0E0C ; GF110
+%NVDisp.DeviceDesc%=HDA_NVDisp, PCI\VEN_10DE&DEV_0BE2 ; 0BE2
+%NVDisp.DeviceDesc%=HDA_NVDisp, PCI\VEN_10DE&DEV_0BE3 ; 0BE3
+%NVDisp.DeviceDesc%=HDA_NVDisp, PCI\VEN_10DE&DEV_0BE4 ; 0BE4
+%NVDisp.DeviceDesc%=HDA_NVDisp, PCI\VEN_10DE&DEV_0BE5 ; GT100
+%NVDisp.DeviceDesc%=HDA_NVDisp, PCI\VEN_10DE&DEV_0BE9 ; GT106
+%NVDisp.DeviceDesc%=HDA_NVDisp, PCI\VEN_10DE&DEV_0BEA ; GT108
+%NVDisp.DeviceDesc%=HDA_NVDisp, PCI\VEN_10DE&DEV_0BEB ; GT104
+%NVDisp.DeviceDesc%=HDA_NVDisp, PCI\VEN_10DE&DEV_0BEE ; GT116
+%NVDisp.DeviceDesc%=HDA_NVDisp, PCI\VEN_10DE&DEV_0E08 ; GF119
+%NVDisp.DeviceDesc%=HDA_NVDisp, PCI\VEN_10DE&DEV_0E09 ; GF110
+%NVDisp.DeviceDesc%=HDA_NVDisp, PCI\VEN_10DE&DEV_0E0C ; GF110
 
 ;;============================================================================
 ;; VIA
 ;;============================================================================
 [VIA]
 ;; VT8237A / VT8251 / CX700 / VX700 / VT1708
-%VIA.DeviceDesc%=HDA_VIA, PCI\VEN_1106&DEV_3288
+%VIA.DeviceDesc%=HDA_VIA, PCI\VEN_1106&DEV_3288&CC_0403
 
 ;;============================================================================
 ;; VMware
 ;;============================================================================
 [VMware]
 ;; VMware HD Audio Controller
-%VMware.DeviceDesc%=HDA_VMware, PCI\VEN_15AD&DEV_1977
+%VMware.DeviceDesc%=HDA_VMware, PCI\VEN_15AD&DEV_1977&CC_0403
 
 ;;============================================================================
 ;; ULi
 ;;============================================================================
 [ULi]
-%ULi.DeviceDesc%=HDA_ULi, PCI\VEN_10B9&DEV_5461
+%ULi.DeviceDesc%=HDA_ULi, PCI\VEN_10B9&DEV_5461&CC_0403
 
 ;;============================================================================
 ;; Generic / Fallback
@@ -391,48 +311,48 @@ AddService = HDA, 0x00000002, sndblst_Service_Inst
 ;;============================================================================
 ;; Driver Installation Sections - AMD / ATI Display Audio
 ;;============================================================================
-[HDA_AMD_Display]
+[HDA_AMDDisp]
 AlsoInstall=KS.Registration(ks.inf),WDMAUDIO.Registration(wdmaudio.inf)
 CopyFiles=HDA.CopyList
-AddReg=WDM_HDA.AddReg, HDA_AMD_Display.AddReg
+AddReg=WDM_HDA.AddReg, HDA_AMDDisp.AddReg
 
-[HDA_AMD_Display.Interfaces]
-AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Wave%,HDA_AMD_Display.Wave
-AddInterface=%KSCATEGORY_RENDER%,%KSNAME_Wave%,HDA_AMD_Display.Wave
-AddInterface=%KSCATEGORY_CAPTURE%,%KSNAME_Wave%,HDA_AMD_Display.Wave
-AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Topology%,HDA_AMD_Display.Topo
-AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,HDA_AMD_Display.Topo
+[HDA_AMDDisp.Interfaces]
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Wave%,HDA_AMDDisp.Wave
+AddInterface=%KSCATEGORY_RENDER%,%KSNAME_Wave%,HDA_AMDDisp.Wave
+AddInterface=%KSCATEGORY_CAPTURE%,%KSNAME_Wave%,HDA_AMDDisp.Wave
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Topology%,HDA_AMDDisp.Topo
+AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,HDA_AMDDisp.Topo
 
-[HDA_AMD_Display.Wave]
-AddReg=HDA_AMD_Display.Wave.AddReg
-[HDA_AMD_Display.Wave.AddReg]
+[HDA_AMDDisp.Wave]
+AddReg=HDA_AMDDisp.Wave.AddReg
+[HDA_AMDDisp.Wave.AddReg]
 HKR,,CLSID,,%Proxy.CLSID%
-HKR,,FriendlyName,,%AMD_Display.Wave.szPname%
+HKR,,FriendlyName,,%AMDDisp.Wave.szPname%
 
-[HDA_AMD_Display.Topo]
-AddReg=HDA_AMD_Display.Topo.AddReg
-[HDA_AMD_Display.Topo.AddReg]
+[HDA_AMDDisp.Topo]
+AddReg=HDA_AMDDisp.Topo.AddReg
+[HDA_AMDDisp.Topo.AddReg]
 HKR,,CLSID,,%Proxy.CLSID%
-HKR,,FriendlyName,,%AMD_Display.Topology.szPname%
+HKR,,FriendlyName,,%AMDDisp.Topology.szPname%
 
-[HDA_AMD_Display.AddReg]
-HKR,Drivers\wave\wdmaud.drv,Description,,%AMD_Display.DeviceDesc%
-HKR,Drivers\mixer\wdmaud.drv,Description,,%AMD_Display.DeviceDesc%
+[HDA_AMDDisp.AddReg]
+HKR,Drivers\wave\wdmaud.drv,Description,,%AMDDisp.DeviceDesc%
+HKR,Drivers\mixer\wdmaud.drv,Description,,%AMDDisp.DeviceDesc%
 
-[HDA_AMD_Display.NT]
+[HDA_AMDDisp.NT]
 Include=ks.inf, wdmaudio.inf
 Needs=KS.Registration, WDMAUDIO.Registration
 CopyFiles=HDA.CopyList
-AddReg=WDM_HDA.AddReg, HDA_AMD_Display.AddReg
+AddReg=WDM_HDA.AddReg, HDA_AMDDisp.AddReg
 
-[HDA_AMD_Display.NT.Interfaces]
-AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Wave%,HDA_AMD_Display.Wave
-AddInterface=%KSCATEGORY_RENDER%,%KSNAME_Wave%,HDA_AMD_Display.Wave
-AddInterface=%KSCATEGORY_CAPTURE%,%KSNAME_Wave%,HDA_AMD_Display.Wave
-AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Topology%,HDA_AMD_Display.Topo
-AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,HDA_AMD_Display.Topo
+[HDA_AMDDisp.NT.Interfaces]
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Wave%,HDA_AMDDisp.Wave
+AddInterface=%KSCATEGORY_RENDER%,%KSNAME_Wave%,HDA_AMDDisp.Wave
+AddInterface=%KSCATEGORY_CAPTURE%,%KSNAME_Wave%,HDA_AMDDisp.Wave
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Topology%,HDA_AMDDisp.Topo
+AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,HDA_AMDDisp.Topo
 
-[HDA_AMD_Display.NT.Services]
+[HDA_AMDDisp.NT.Services]
 AddService = HDA, 0x00000002, sndblst_Service_Inst
 
 ;;============================================================================
@@ -485,48 +405,48 @@ AddService = HDA, 0x00000002, sndblst_Service_Inst
 ;;============================================================================
 ;; Driver Installation Sections - NVIDIA Display Audio
 ;;============================================================================
-[HDA_NVIDIA_Display]
+[HDA_NVDisp]
 AlsoInstall=KS.Registration(ks.inf),WDMAUDIO.Registration(wdmaudio.inf)
 CopyFiles=HDA.CopyList
-AddReg=WDM_HDA.AddReg, HDA_NVIDIA_Display.AddReg
+AddReg=WDM_HDA.AddReg, HDA_NVDisp.AddReg
 
-[HDA_NVIDIA_Display.Interfaces]
-AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Wave%,HDA_NVIDIA_Display.Wave
-AddInterface=%KSCATEGORY_RENDER%,%KSNAME_Wave%,HDA_NVIDIA_Display.Wave
-AddInterface=%KSCATEGORY_CAPTURE%,%KSNAME_Wave%,HDA_NVIDIA_Display.Wave
-AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Topology%,HDA_NVIDIA_Display.Topo
-AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,HDA_NVIDIA_Display.Topo
+[HDA_NVDisp.Interfaces]
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Wave%,HDA_NVDisp.Wave
+AddInterface=%KSCATEGORY_RENDER%,%KSNAME_Wave%,HDA_NVDisp.Wave
+AddInterface=%KSCATEGORY_CAPTURE%,%KSNAME_Wave%,HDA_NVDisp.Wave
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Topology%,HDA_NVDisp.Topo
+AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,HDA_NVDisp.Topo
 
-[HDA_NVIDIA_Display.Wave]
-AddReg=HDA_NVIDIA_Display.Wave.AddReg
-[HDA_NVIDIA_Display.Wave.AddReg]
+[HDA_NVDisp.Wave]
+AddReg=HDA_NVDisp.Wave.AddReg
+[HDA_NVDisp.Wave.AddReg]
 HKR,,CLSID,,%Proxy.CLSID%
-HKR,,FriendlyName,,%NVIDIA_Display.Wave.szPname%
+HKR,,FriendlyName,,%NVDisp.Wave.szPname%
 
-[HDA_NVIDIA_Display.Topo]
-AddReg=HDA_NVIDIA_Display.Topo.AddReg
-[HDA_NVIDIA_Display.Topo.AddReg]
+[HDA_NVDisp.Topo]
+AddReg=HDA_NVDisp.Topo.AddReg
+[HDA_NVDisp.Topo.AddReg]
 HKR,,CLSID,,%Proxy.CLSID%
-HKR,,FriendlyName,,%NVIDIA_Display.Topology.szPname%
+HKR,,FriendlyName,,%NVDisp.Topology.szPname%
 
-[HDA_NVIDIA_Display.AddReg]
-HKR,Drivers\wave\wdmaud.drv,Description,,%NVIDIA_Display.DeviceDesc%
-HKR,Drivers\mixer\wdmaud.drv,Description,,%NVIDIA_Display.DeviceDesc%
+[HDA_NVDisp.AddReg]
+HKR,Drivers\wave\wdmaud.drv,Description,,%NVDisp.DeviceDesc%
+HKR,Drivers\mixer\wdmaud.drv,Description,,%NVDisp.DeviceDesc%
 
-[HDA_NVIDIA_Display.NT]
+[HDA_NVDisp.NT]
 Include=ks.inf, wdmaudio.inf
 Needs=KS.Registration, WDMAUDIO.Registration
 CopyFiles=HDA.CopyList
-AddReg=WDM_HDA.AddReg, HDA_NVIDIA_Display.AddReg
+AddReg=WDM_HDA.AddReg, HDA_NVDisp.AddReg
 
-[HDA_NVIDIA_Display.NT.Interfaces]
-AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Wave%,HDA_NVIDIA_Display.Wave
-AddInterface=%KSCATEGORY_RENDER%,%KSNAME_Wave%,HDA_NVIDIA_Display.Wave
-AddInterface=%KSCATEGORY_CAPTURE%,%KSNAME_Wave%,HDA_NVIDIA_Display.Wave
-AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Topology%,HDA_NVIDIA_Display.Topo
-AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,HDA_NVIDIA_Display.Topo
+[HDA_NVDisp.NT.Interfaces]
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Wave%,HDA_NVDisp.Wave
+AddInterface=%KSCATEGORY_RENDER%,%KSNAME_Wave%,HDA_NVDisp.Wave
+AddInterface=%KSCATEGORY_CAPTURE%,%KSNAME_Wave%,HDA_NVDisp.Wave
+AddInterface=%KSCATEGORY_AUDIO%,%KSNAME_Topology%,HDA_NVDisp.Topo
+AddInterface=%KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,HDA_NVDisp.Topo
 
-[HDA_NVIDIA_Display.NT.Services]
+[HDA_NVDisp.NT.Services]
 AddService = HDA, 0x00000002, sndblst_Service_Inst
 
 ;;============================================================================
@@ -799,17 +719,17 @@ AMD.DeviceDesc="AMD Motherboard HD Audio"
 AMD.Wave.szPname="AMD Motherboard HD Audio"
 AMD.Topology.szPname="AMD Motherboard HD Audio"
 
-AMD_Display.DeviceDesc="AMD Display HD Audio"
-AMD_Display.Wave.szPname="AMD Display HD Audio"
-AMD_Display.Topology.szPname="AMD Display HD Audio"
+AMDDisp.DeviceDesc="AMD Display HD Audio"
+AMDDisp.Wave.szPname="AMD Display HD Audio"
+AMDDisp.Topology.szPname="AMD Display HD Audio"
 
 NVIDIA.DeviceDesc="NVIDIA Motherboard HD Audio"
 NVIDIA.Wave.szPname="NVIDIA Motherboard HD Audio"
 NVIDIA.Topology.szPname="NVIDIA Motherboard HD Audio"
 
-NVIDIA_Display.DeviceDesc="NVIDIA Display HD Audio"
-NVIDIA_Display.Wave.szPname="NVIDIA Display HD Audio"
-NVIDIA_Display.Topology.szPname="NVIDIA Display HD Audio"
+NVDisp.DeviceDesc="NVIDIA Display HD Audio"
+NVDisp.Wave.szPname="NVIDIA Display HD Audio"
+NVDisp.Topology.szPname="NVIDIA Display HD Audio"
 
 VIA.DeviceDesc="VIA HD Audio Controller"
 VIA.Wave.szPname="VIA HD Audio"

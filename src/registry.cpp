@@ -216,8 +216,9 @@ Registry::WriteDword(
 /*****************************************************************************
  * Registry::ReadInitVerbs()
  *****************************************************************************
- * Reads optional REG_BINARY value "InitVerbs" from DriverKey\Settings.
- * Contains packed 32-bit HDA verb commands (same layout as AzCorbEntry).
+ * Reads optional REG_DWORD count "InitVerbs" and sequential REG_DWORD values
+ * "Init0000", "Init0001", ... from DriverKey\Settings.
+ * Each DWORD is a packed 32-bit HDA verb command (same layout as AzCorbEntry).
  */
 NTSTATUS
 Registry::ReadInitVerbs(
@@ -231,10 +232,9 @@ Registry::ReadInitVerbs(
 
 	PREGISTRYKEY DriverKey   = NULL;
 	PREGISTRYKEY SettingsKey = NULL;
-	PKEY_VALUE_PARTIAL_INFORMATION Info = NULL;
-	UNICODE_STRING ValueName;
-	ULONG BufferSize;
-	ULONG ResultLength = 0;
+	ULONG RequestedCount = 0;
+	ULONG FoundCount = 0;
+	ULONG i;
 	NTSTATUS Status;
 
 	if (VerbCount == NULL) {
@@ -252,39 +252,43 @@ Registry::ReadInitVerbs(
 	Status = OpenSubKey(DriverKey, L"Settings", KEY_READ, &SettingsKey, NULL);
 	if (!NT_SUCCESS(Status)) goto Exit;
 
-	BufferSize = FIELD_OFFSET(KEY_VALUE_PARTIAL_INFORMATION, Data) + (MaxVerbs * sizeof(ULONG));
-	Info = (PKEY_VALUE_PARTIAL_INFORMATION)ExAllocatePoolWithTag(PagedPool, BufferSize, 'brvH');
-	if (Info == NULL) {
-		Status = STATUS_INSUFFICIENT_RESOURCES;
-		goto Exit;
-	}
-
-	RtlInitUnicodeString(&ValueName, L"InitVerbs");
-	Status = SettingsKey->QueryValueKey(&ValueName,
-		KeyValuePartialInformation,
-		Info,
-		BufferSize,
-		&ResultLength);
+	Status = ReadDword(SettingsKey, L"InitVerbs", &RequestedCount);
 	if (!NT_SUCCESS(Status)) goto Exit;
 
-	if (Info->Type != REG_BINARY) {
-		Status = STATUS_OBJECT_TYPE_MISMATCH;
+	if (RequestedCount == 0) {
+		Status = STATUS_SUCCESS;
 		goto Exit;
 	}
 
-	if ((Info->DataLength % sizeof(ULONG)) != 0 || Info->DataLength > (MaxVerbs * sizeof(ULONG))) {
-		Status = STATUS_INVALID_BUFFER_SIZE;
-		goto Exit;
+	if (RequestedCount > MaxVerbs) {
+		RequestedCount = MaxVerbs;
 	}
 
-	if (Info->DataLength > 0) {
-		RtlCopyMemory(Verbs, Info->Data, Info->DataLength);
-		*VerbCount = Info->DataLength / sizeof(ULONG);
+	for (i = 0; i < RequestedCount; i++) {
+		WCHAR NameBuf[9];
+		ULONG Verb = 0;
+		NTSTATUS ItemStatus;
+
+		NameBuf[0] = L'I';
+		NameBuf[1] = L'n';
+		NameBuf[2] = L'i';
+		NameBuf[3] = L't';
+		NameBuf[4] = (WCHAR)(L'0' + ((i / 1000) % 10));
+		NameBuf[5] = (WCHAR)(L'0' + ((i / 100) % 10));
+		NameBuf[6] = (WCHAR)(L'0' + ((i / 10) % 10));
+		NameBuf[7] = (WCHAR)(L'0' + (i % 10));
+		NameBuf[8] = L'\0';
+
+		ItemStatus = ReadDword(SettingsKey, NameBuf, &Verb);
+		if (NT_SUCCESS(ItemStatus)) {
+			Verbs[FoundCount++] = Verb;
+		}
 	}
+
+	*VerbCount = FoundCount;
 	Status = STATUS_SUCCESS;
 
 Exit:
-	if (Info)        ExFreePool(Info);
 	if (SettingsKey) SettingsKey->Release();
 	if (DriverKey)   DriverKey->Release();
 

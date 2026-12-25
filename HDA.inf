@@ -675,6 +675,13 @@ HKR,Settings,AllowBlindProbe,0x00010001,0
 ;; automatically enabled if no IRQ resource is assigned by the OS
 HKR,Settings,PollingMode,0x00010001,0
 
+;; Optional startup override verbs sent after normal codec initialization
+;; InitVerbs sets the count (decimal, max 255); verbs are REG_DWORD values named Init0000..Init0254 (decimal)
+;; Bit layout: [31:28] Codec Addr | [27] Indirect NID | [26:20] Node ID | [19:8] Verb | [7:0] Payload
+;HKR,Settings,InitVerbs,0x00010001,2
+;HKR,Settings,Init0000,0x00010001,0x01470F69
+;HKR,Settings,Init0001,0x00010001,0x01470740
+
 [DestinationDirs]
 HDA.CopyList      = 10,system32\drivers ; %SystemRoot%\system32\drivers
 

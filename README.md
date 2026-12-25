@@ -81,6 +81,35 @@ Remove the HD Audio Controller device in Device Manager and restart. You may the
 - Watch the debug messages come in, they should explain why the driver is failing to start 
 - Save the log file from Debug View and post it to an issue or discussion thread here. 
 
+### Startup Override Verbs (`InitVerbs` Registry Keys)
+
+You can send custom raw HDA verbs automatically after normal codec initialization by adding `REG_DWORD` values under the driver's `Settings` registry key:
+- **Windows 98SE / Me:** `HKLM\System\CurrentControlSet\Services\Class\MEDIA\000x\Settings`
+- **Windows 2000 / XP:** `HKLM\System\CurrentControlSet\Control\Class\{4D36E96C-E325-11CE-BFC1-08002BE10318}\000x\Settings`
+
+(`000x` is the instance key for your HD Audio device.)
+
+Set `InitVerbs` to the number of verbs to run (max **255**), then add sequentially numbered `REG_DWORD` values named `Init0000`, `Init0001`, ... (`Init0000`–`Init0254`, **decimal** numbering) in the order they should be sent:
+
+| Bits | Field |
+|------|-------|
+| 31:28 | Codec address (0–15) |
+| 27 | Indirect NID flag (usually 0) |
+| 26:20 | Node ID (NID) |
+| 19:8 | Verb (12-bit, left-aligned for 4-bit verbs like `0x200` / `0x300`) |
+| 7:0 | Payload |
+
+**Example in `HDA.inf`:**
+```inf
+HKR,Settings,InitVerbs,0x00010001,2
+HKR,Settings,Init0000,0x00010001,0x01470F69
+HKR,Settings,Init0001,0x00010001,0x01470740
+```
+
+To inspect widgets and test verbs interactively before adding them to the Registry, use `tools\hdaprobe\hdaprobe.cpp`:
+- `hdaprobe dump [codec]` — dump AFG and widget info (all codecs if omitted)
+- `hdaprobe verb <hex> [hex ...]` — send one or more raw 32-bit HDA verbs and print their responses
+
 ## Contributing
 
 For build instructions, see the file [Building.md](BUILDING.md)

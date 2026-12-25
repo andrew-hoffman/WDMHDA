@@ -1521,8 +1521,9 @@ CAdapterCommon::SetDeviceInterface(IN PUNICODE_STRING SymbolicLinkName)
 /*****************************************************************************
  * CAdapterCommon::ApplyInitVerbsFromRegistry
  *****************************************************************************
- * Reads optional REG_BINARY value "InitVerbs" from DriverKey\Settings and
- * executes each packed 32-bit HDA verb after normal codec initialization.
+ * Reads optional REG_DWORD count "InitVerbs" (max 255) and decimal-numbered
+ * "Init0000".."Init0254" values from DriverKey\Settings and executes each
+ * packed 32-bit HDA verb after normal codec initialization.
  */
 STDMETHODIMP_(void)
 CAdapterCommon::ApplyInitVerbsFromRegistry(void)

@@ -68,6 +68,12 @@ namespace Registry {
 		IN PCWSTR ValueName,
 		IN ULONG Value
 		);
+    NTSTATUS ReadInitVerbs(
+		IN PDEVICE_OBJECT DeviceObject,
+		OUT PULONG Verbs,
+		IN ULONG MaxVerbs,
+		OUT PULONG VerbCount
+		);
 	BOOLEAN  DetectOsVersion();
 }
 

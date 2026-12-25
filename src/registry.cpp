@@ -214,6 +214,84 @@ Registry::WriteDword(
 }
 
 /*****************************************************************************
+ * Registry::ReadInitVerbs()
+ *****************************************************************************
+ * Reads optional REG_BINARY value "InitVerbs" from DriverKey\Settings.
+ * Contains packed 32-bit HDA verb commands (same layout as AzCorbEntry).
+ */
+NTSTATUS
+Registry::ReadInitVerbs(
+	IN PDEVICE_OBJECT DeviceObject,
+	OUT PULONG Verbs,
+	IN ULONG MaxVerbs,
+	OUT PULONG VerbCount
+)
+{
+	PAGED_CODE();
+
+	PREGISTRYKEY DriverKey   = NULL;
+	PREGISTRYKEY SettingsKey = NULL;
+	PKEY_VALUE_PARTIAL_INFORMATION Info = NULL;
+	UNICODE_STRING ValueName;
+	ULONG BufferSize;
+	ULONG ResultLength = 0;
+	NTSTATUS Status;
+
+	if (VerbCount == NULL) {
+		return STATUS_INVALID_PARAMETER;
+	}
+	*VerbCount = 0;
+
+	if (DeviceObject == NULL || Verbs == NULL || MaxVerbs == 0) {
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	Status = OpenDeviceKey(&DriverKey, DeviceObject, FALSE, KEY_READ);
+	if (!NT_SUCCESS(Status)) goto Exit;
+
+	Status = OpenSubKey(DriverKey, L"Settings", KEY_READ, &SettingsKey, NULL);
+	if (!NT_SUCCESS(Status)) goto Exit;
+
+	BufferSize = FIELD_OFFSET(KEY_VALUE_PARTIAL_INFORMATION, Data) + (MaxVerbs * sizeof(ULONG));
+	Info = (PKEY_VALUE_PARTIAL_INFORMATION)ExAllocatePoolWithTag(PagedPool, BufferSize, 'brvH');
+	if (Info == NULL) {
+		Status = STATUS_INSUFFICIENT_RESOURCES;
+		goto Exit;
+	}
+
+	RtlInitUnicodeString(&ValueName, L"InitVerbs");
+	Status = SettingsKey->QueryValueKey(&ValueName,
+		KeyValuePartialInformation,
+		Info,
+		BufferSize,
+		&ResultLength);
+	if (!NT_SUCCESS(Status)) goto Exit;
+
+	if (Info->Type != REG_BINARY) {
+		Status = STATUS_OBJECT_TYPE_MISMATCH;
+		goto Exit;
+	}
+
+	if ((Info->DataLength % sizeof(ULONG)) != 0 || Info->DataLength > (MaxVerbs * sizeof(ULONG))) {
+		Status = STATUS_INVALID_BUFFER_SIZE;
+		goto Exit;
+	}
+
+	if (Info->DataLength > 0) {
+		RtlCopyMemory(Verbs, Info->Data, Info->DataLength);
+		*VerbCount = Info->DataLength / sizeof(ULONG);
+	}
+	Status = STATUS_SUCCESS;
+
+Exit:
+	if (Info)        ExFreePool(Info);
+	if (SettingsKey) SettingsKey->Release();
+	if (DriverKey)   DriverKey->Release();
+
+	return Status;
+}
+
+/*****************************************************************************
  * Registry::DetectOsVersion()
  *****************************************************************************
  * Detects the running OS version and caches the result.

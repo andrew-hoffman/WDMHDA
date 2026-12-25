@@ -10,6 +10,15 @@
 /* Defines for IOCTL interface, from MSDN "Communicating Verbs with the HD Audio Codec" */
 #define IOCTL_AZALIABUS_SENDVERBS CTL_CODE(FILE_DEVICE_UNKNOWN, 1, METHOD_BUFFERED, FILE_ANY_ACCESS)
 
+#define WDMHDA_MAX_USER_VERBS 256
+
+// Device interface GUID for user-mode codec probing tools
+// {7C1E9D40-6B2F-4E3A-9C51-2D8F4B7A0E12}
+#ifdef DEFINE_GUID
+DEFINE_GUID(GUID_DEVINTERFACE_WDMHDA,
+    0x7c1e9d40, 0x6b2f, 0x4e3a, 0x9c, 0x51, 0x2d, 0x8f, 0x4b, 0x7a, 0x0e, 0x12);
+#endif
+
 struct AzCorbEntry
 {
   ULONG Verb        : 20; // 0:19

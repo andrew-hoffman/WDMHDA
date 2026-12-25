@@ -365,6 +365,16 @@ DECLARE_INTERFACE_(IAdapterCommon,IUnknown)
 		IN      ULONG    command
     )   PURE;
 
+	STDMETHOD_(ULONG,hda_send_raw_verb)
+	(   THIS_
+        IN      ULONG    rawVerb
+    )   PURE;
+
+	STDMETHOD_(void,SetDeviceInterface)
+	(   THIS_
+        IN      PUNICODE_STRING SymbolicLinkName
+    )   PURE;
+
 	STDMETHOD_(void,CacheLineFlush)
     (   THIS_
         IN      PVOID Destination,
@@ -681,6 +691,10 @@ private:
 	BOOLEAN m_bStreamPollTimerActive;
 	BOOLEAN m_bPollingMode;
 
+	// User-mode IOCTL device interface symbolic link
+	UNICODE_STRING m_DeviceInterfaceName;
+	BOOLEAN m_bDeviceInterfaceRegistered;
+
     HDA_INTERRUPT_TYPE AcknowledgeIRQ
     (   void
     );
@@ -816,6 +830,9 @@ public:
 	STDMETHODIMP_(NTSTATUS) InitHDAController (void);
 
 	STDMETHODIMP_(ULONG)	hda_send_verb(ULONG codec, ULONG node, ULONG verb, ULONG command);
+	STDMETHODIMP_(ULONG)	hda_send_raw_verb(ULONG rawVerb);
+	STDMETHODIMP_(void)		ApplyInitVerbsFromRegistry(void);
+	STDMETHODIMP_(void)		SetDeviceInterface(IN PUNICODE_STRING SymbolicLinkName);
 	static ULONG SendVerb(CAdapterCommon* pAdapter, ULONG codec, ULONG node, ULONG verb, ULONG command);
 	STDMETHODIMP_(PULONG)	get_bdl_mem(void);
 	STDMETHODIMP_(ULONG)	hda_get_actual_stream_position(IN BOOLEAN In);

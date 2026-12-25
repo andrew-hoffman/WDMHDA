@@ -133,6 +133,9 @@ CAdapterCommon::Init
     m_pDeviceObject = DeviceObject;
     m_pPDO = PDO;
 
+	RtlZeroMemory(&m_DeviceInterfaceName, sizeof(m_DeviceInterfaceName));
+	m_bDeviceInterfaceRegistered = FALSE;
+
 	m_IrqStreamCount = 0;
 	m_IrqCtrlCount = 0;
 	m_IrqNoneCount = 0;
@@ -423,6 +426,7 @@ CAdapterCommon::Init
         return ntStatus;
 	} else {
 		DbgPrint( "\nInit Controller Succeeded! 0x%X\n", ntStatus);
+		ApplyInitVerbsFromRegistry();
 	}
 
 	//
@@ -512,6 +516,18 @@ CAdapterCommon::~CAdapterCommon (void)
 
 	StopAllStreamPolling();
 	StopJackPolling();
+
+	if (m_bDeviceInterfaceRegistered) {
+		IoSetDeviceInterfaceState(&m_DeviceInterfaceName, FALSE);
+		RtlFreeUnicodeString(&m_DeviceInterfaceName);
+		RtlZeroMemory(&m_DeviceInterfaceName, sizeof(m_DeviceInterfaceName));
+		m_bDeviceInterfaceRegistered = FALSE;
+	}
+
+	// Clear per-device ADAPTER_COMMON_SLOT (PortCls extension slot 5)
+	if (m_pDeviceObject != NULL && m_pDeviceObject->DeviceExtension != NULL) {
+		(((PADAPTERCOMMON *)(m_pDeviceObject)->DeviceExtension)[5]) = NULL;
+	}
 
 	// Prevent the ISR from accessing codecs, DMA buffers, or MMIO during teardown.
     if (m_pInterruptSync)
@@ -1460,6 +1476,83 @@ CAdapterCommon::hda_send_verb
 	//return response whatever it is. single point of exit
 	return response;
 }
+
+/*****************************************************************************
+ * CAdapterCommon::hda_send_raw_verb
+ *****************************************************************************
+ * Unpacks a raw 32-bit HDA verb command ([31:28] codec, [27:20] node/indirect,
+ * [19:8] verb, [7:0] payload) and sends it via hda_send_verb.
+ */
+STDMETHODIMP_(ULONG)
+CAdapterCommon::hda_send_raw_verb(ULONG rawVerb)
+{
+	ULONG codec   = (rawVerb >> 28) & 0x0F;
+	ULONG node    = (rawVerb >> 20) & 0xFF; // preserves bit 27 (indirect NID)
+	ULONG verb    = (rawVerb >> 8)  & 0xFFF;
+	ULONG payload = rawVerb & 0xFF;
+
+	return hda_send_verb(codec, node, verb, payload);
+}
+
+/*****************************************************************************
+ * CAdapterCommon::SetDeviceInterface
+ *****************************************************************************
+ * Stores a registered device interface symbolic link name for cleanup.
+ */
+STDMETHODIMP_(void)
+CAdapterCommon::SetDeviceInterface(IN PUNICODE_STRING SymbolicLinkName)
+{
+	PAGED_CODE();
+
+	if (m_bDeviceInterfaceRegistered) {
+		IoSetDeviceInterfaceState(&m_DeviceInterfaceName, FALSE);
+		RtlFreeUnicodeString(&m_DeviceInterfaceName);
+		RtlZeroMemory(&m_DeviceInterfaceName, sizeof(m_DeviceInterfaceName));
+		m_bDeviceInterfaceRegistered = FALSE;
+	}
+
+	if (SymbolicLinkName != NULL && SymbolicLinkName->Buffer != NULL) {
+		m_DeviceInterfaceName = *SymbolicLinkName;
+		m_bDeviceInterfaceRegistered = TRUE;
+	}
+}
+
+#pragma code_seg("PAGE")
+/*****************************************************************************
+ * CAdapterCommon::ApplyInitVerbsFromRegistry
+ *****************************************************************************
+ * Reads optional REG_BINARY value "InitVerbs" from DriverKey\Settings and
+ * executes each packed 32-bit HDA verb after normal codec initialization.
+ */
+STDMETHODIMP_(void)
+CAdapterCommon::ApplyInitVerbsFromRegistry(void)
+{
+	PAGED_CODE();
+
+	ULONG Verbs[256];
+	ULONG VerbCount = 0;
+	ULONG i;
+	NTSTATUS Status;
+
+	Status = Registry::ReadInitVerbs(m_pDeviceObject, Verbs, ARRAY_COUNT(Verbs), &VerbCount);
+	if (!NT_SUCCESS(Status)) {
+		if (Status != STATUS_OBJECT_NAME_NOT_FOUND) {
+			DOUT(DBG_ERROR, ("ApplyInitVerbsFromRegistry: ReadInitVerbs failed 0x%08X", Status));
+		}
+		return;
+	}
+
+	if (VerbCount == 0) {
+		return;
+	}
+
+	DOUT(DBG_SYSINFO, ("ApplyInitVerbsFromRegistry: Executing %d override verb(s)", VerbCount));
+	for (i = 0; i < VerbCount; i++) {
+		ULONG resp = hda_send_raw_verb(Verbs[i]);
+		DOUT(DBG_SYSINFO, ("  InitVerb[%d]: 0x%08X -> 0x%08X", i, Verbs[i], resp));
+	}
+}
+#pragma code_seg()
 
 /*****************************************************************************
  * CAdapterCommon::MixerRegWrite()

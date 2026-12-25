@@ -23,6 +23,7 @@
 #define DEFINE_DEBUG_VARS
 
 #include "common.h"
+#include "ioctls.h"
 
 
 /*****************************************************************************
@@ -32,8 +33,11 @@
 
 // PortCls reserves device-extension slots 4-7 for adapter-driver use.
 // Store the per-device PDO in slot 4 (offset 16 on i386, offset 32 on x64).
+// Store the per-device CAdapterCommon pointer in slot 5.
 #define ADAPTER_PDO_SLOT(DeviceObject) \
     (((PDEVICE_OBJECT *)(DeviceObject)->DeviceExtension)[4])
+#define ADAPTER_COMMON_SLOT(DeviceObject) \
+    (((PADAPTERCOMMON *)(DeviceObject)->DeviceExtension)[5])
 
 #if (DBG)
 #define SUCCEEDS(s) ASSERT(NT_SUCCESS(s))
@@ -102,6 +106,33 @@ AssignResources
     OUT PRESOURCELIST * ResourceListAdapter     // a copy needed by the adapter
 );
 
+// Sentinel FsContext marking handles opened on the WDMHDA probe interface
+#define WDMHDA_PROBE_FSCONTEXT ((PVOID)(ULONG_PTR)0x57444D48)
+
+extern "C"
+NTSTATUS
+AdapterDispatchCreate
+(
+    IN      PDEVICE_OBJECT  pDeviceObject,
+    IN      PIRP            pIrp
+);
+
+extern "C"
+NTSTATUS
+AdapterDispatchClose
+(
+    IN      PDEVICE_OBJECT  pDeviceObject,
+    IN      PIRP            pIrp
+);
+
+extern "C"
+NTSTATUS
+AdapterDispatchDeviceControl
+(
+    IN      PDEVICE_OBJECT  pDeviceObject,
+    IN      PIRP            pIrp
+);
+
 #ifdef DO_RESOURCE_FILTERING
 extern "C"
 NTSTATUS
@@ -137,6 +168,13 @@ DriverEntry
     NTSTATUS ntStatus = PcInitializeAdapterDriver( DriverObject,
                                                    RegistryPathName,
                                                    AddDevice );
+
+    if (NT_SUCCESS(ntStatus))
+    {
+        DriverObject->MajorFunction[IRP_MJ_CREATE]         = AdapterDispatchCreate;
+        DriverObject->MajorFunction[IRP_MJ_CLOSE]          = AdapterDispatchClose;
+        DriverObject->MajorFunction[IRP_MJ_DEVICE_CONTROL] = AdapterDispatchDeviceControl;
+    }
 
 #ifdef DO_RESOURCE_FILTERING
     //
@@ -196,6 +234,7 @@ AddDevice
 			&& (fdo != PhysicalDeviceObject)) //ensure PDO wasn't top of stack
         {
             ADAPTER_PDO_SLOT(fdo) = PhysicalDeviceObject;
+            ADAPTER_COMMON_SLOT(fdo) = NULL;
 			DOUT(DBG_SYSINFO, ("FDO 0x%X", fdo));
 			//release extra reference to FDO, portcls already has one
             ObDereferenceObject(fdo);
@@ -424,6 +463,30 @@ StartDevice
                     }
 					
                     if (NT_SUCCESS(ntStatus)) {
+                        ADAPTER_COMMON_SLOT(DeviceObject) = pAdapterCommon;
+
+                        // Register device interface so user-mode codec probe tools can open the device
+                        {
+                            UNICODE_STRING refStr;
+                            UNICODE_STRING symLink;
+                            RtlInitUnicodeString(&refStr, L"WDMHDA");
+                            RtlZeroMemory(&symLink, sizeof(symLink));
+                            NTSTATUS ifStatus = IoRegisterDeviceInterface(
+                                pdo,
+                                &GUID_DEVINTERFACE_WDMHDA,
+                                &refStr,
+                                &symLink);
+                            if (NT_SUCCESS(ifStatus)) {
+                                pAdapterCommon->SetDeviceInterface(&symLink);
+                                ifStatus = IoSetDeviceInterfaceState(&symLink, TRUE);
+                                if (!NT_SUCCESS(ifStatus)) {
+                                    DOUT(DBG_ERROR, ("IoSetDeviceInterfaceState failed: 0x%08X", ifStatus));
+                                }
+                            } else {
+                                DOUT(DBG_ERROR, ("IoRegisterDeviceInterface failed: 0x%08X", ifStatus));
+                            }
+                        }
+
                         // register with PortCls for power-management services
                         ntStatus = PcRegisterAdapterPowerManagement( (PUNKNOWN)pAdapterCommon,
                                                                      DeviceObject );
@@ -817,6 +880,179 @@ AssignResources
         }
     }
 
+    return ntStatus;
+}
+
+#pragma code_seg("PAGE")
+/*****************************************************************************
+ * AdapterDispatchCreate()
+ *****************************************************************************
+ * Accepts opens targeting the \WDMHDA probe reference string; forwards all
+ * other creates (e.g. \Wave, \Topology) to PortCls.
+ */
+extern "C"
+NTSTATUS
+AdapterDispatchCreate
+(
+    IN      PDEVICE_OBJECT  pDeviceObject,
+    IN      PIRP            pIrp
+)
+{
+    PAGED_CODE();
+
+    ASSERT(pDeviceObject);
+    ASSERT(pIrp);
+
+    PIO_STACK_LOCATION pIrpStack = IoGetCurrentIrpStackLocation(pIrp);
+    if (pIrpStack->FileObject != NULL) {
+        UNICODE_STRING probeName;
+        RtlInitUnicodeString(&probeName, L"\\WDMHDA");
+        if (RtlEqualUnicodeString(&pIrpStack->FileObject->FileName, &probeName, TRUE)) {
+            pIrpStack->FileObject->FsContext = WDMHDA_PROBE_FSCONTEXT;
+            pIrp->IoStatus.Status = STATUS_SUCCESS;
+            pIrp->IoStatus.Information = 0;
+            IoCompleteRequest(pIrp, IO_NO_INCREMENT);
+            return STATUS_SUCCESS;
+        }
+    }
+
+    return PcDispatchIrp(pDeviceObject, pIrp);
+}
+
+/*****************************************************************************
+ * AdapterDispatchClose()
+ *****************************************************************************
+ * Completes closes for handles opened on the \WDMHDA probe interface;
+ * forwards all other closes to PortCls.
+ */
+extern "C"
+NTSTATUS
+AdapterDispatchClose
+(
+    IN      PDEVICE_OBJECT  pDeviceObject,
+    IN      PIRP            pIrp
+)
+{
+    PAGED_CODE();
+
+    ASSERT(pDeviceObject);
+    ASSERT(pIrp);
+
+    PIO_STACK_LOCATION pIrpStack = IoGetCurrentIrpStackLocation(pIrp);
+    if (pIrpStack->FileObject != NULL &&
+        pIrpStack->FileObject->FsContext == WDMHDA_PROBE_FSCONTEXT) {
+        pIrp->IoStatus.Status = STATUS_SUCCESS;
+        pIrp->IoStatus.Information = 0;
+        IoCompleteRequest(pIrp, IO_NO_INCREMENT);
+        return STATUS_SUCCESS;
+    }
+
+    return PcDispatchIrp(pDeviceObject, pIrp);
+}
+
+/*****************************************************************************
+ * AdapterDispatchDeviceControl()
+ *****************************************************************************
+ * Intercepts IOCTL_AZALIABUS_SENDVERBS for user-mode codec probing and
+ * forwards all other device control IRPs to PortCls.
+ */
+extern "C"
+NTSTATUS
+AdapterDispatchDeviceControl
+(
+    IN      PDEVICE_OBJECT  pDeviceObject,
+    IN      PIRP            pIrp
+)
+{
+    PAGED_CODE();
+
+    ASSERT(pDeviceObject);
+    ASSERT(pIrp);
+
+    PIO_STACK_LOCATION pIrpStack = IoGetCurrentIrpStackLocation(pIrp);
+    if (pIrpStack->Parameters.DeviceIoControl.IoControlCode != IOCTL_AZALIABUS_SENDVERBS) {
+        return PcDispatchIrp(pDeviceObject, pIrp);
+    }
+
+    NTSTATUS ntStatus = STATUS_SUCCESS;
+    ULONG info = 0;
+
+    PADAPTERCOMMON pAdapterCommon = NULL;
+    if (pDeviceObject->DeviceExtension != NULL) {
+        pAdapterCommon = ADAPTER_COMMON_SLOT(pDeviceObject);
+    }
+
+    if (pAdapterCommon == NULL) {
+        ntStatus = STATUS_DEVICE_NOT_READY;
+        goto Complete;
+    }
+
+    {
+        ULONG inLen  = pIrpStack->Parameters.DeviceIoControl.InputBufferLength;
+        ULONG outLen = pIrpStack->Parameters.DeviceIoControl.OutputBufferLength;
+        ULONG headerIn  = FIELD_OFFSET(UserModeCodecCommandPacket, Command);
+        ULONG headerOut = FIELD_OFFSET(UserModeCodecResponsePacket, Response);
+
+        if (inLen < headerIn) {
+            ntStatus = STATUS_BUFFER_TOO_SMALL;
+            goto Complete;
+        }
+
+        UserModeCodecCommandPacket* inPkt =
+            (UserModeCodecCommandPacket*)pIrp->AssociatedIrp.SystemBuffer;
+        if (inPkt == NULL) {
+            ntStatus = STATUS_INVALID_PARAMETER;
+            goto Complete;
+        }
+
+        ULONG numCommands = inPkt->NumCommands;
+        if (numCommands == 0 || numCommands > WDMHDA_MAX_USER_VERBS) {
+            ntStatus = STATUS_INVALID_PARAMETER;
+            goto Complete;
+        }
+
+        ULONG inRequired  = headerIn  + (numCommands * sizeof(AzCorbEntry));
+        ULONG outRequired = headerOut + (numCommands * sizeof(AzRirbEntry));
+
+        if (inLen < inRequired || outLen < outRequired) {
+            ntStatus = STATUS_BUFFER_TOO_SMALL;
+            goto Complete;
+        }
+
+        // Copy input verbs out before writing responses into SystemBuffer (METHOD_BUFFERED)
+        PULONG verbCopy = (PULONG)ExAllocatePoolWithTag(
+            PagedPool, numCommands * sizeof(ULONG), 'vbrU');
+        if (verbCopy == NULL) {
+            ntStatus = STATUS_INSUFFICIENT_RESOURCES;
+            goto Complete;
+        }
+
+        ULONG i;
+        for (i = 0; i < numCommands; i++) {
+            verbCopy[i] = (ULONG)inPkt->Command[i];
+        }
+
+        UserModeCodecResponsePacket* outPkt =
+            (UserModeCodecResponsePacket*)pIrp->AssociatedIrp.SystemBuffer;
+        RtlZeroMemory(outPkt, outRequired);
+        outPkt->NumResponses = numCommands;
+
+        for (i = 0; i < numCommands; i++) {
+            ULONG resp = pAdapterCommon->hda_send_raw_verb(verbCopy[i]);
+            outPkt->Response[i].Response = resp;
+            outPkt->Response[i].Sdi = (verbCopy[i] >> 28) & 0x0F;
+            outPkt->Response[i].Valid = 1;
+        }
+
+        ExFreePool(verbCopy);
+        info = outRequired;
+        ntStatus = STATUS_SUCCESS;
+    }
+
+Complete:
+    pIrp->IoStatus.Status = ntStatus;
+    pIrp->IoStatus.Information = info;
+    IoCompleteRequest(pIrp, IO_NO_INCREMENT);
     return ntStatus;
 }
 

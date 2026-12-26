@@ -17,8 +17,8 @@ This project is a High Definition Audio aka Azalia codec and controller driver f
 | Windows 2000           | Yes       | Pre-SP3 limited to 16 bit audio                |
 | Windows XP             | Yes       | Already has official HDA bus driver (KB888111) |
 
-[^1] [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm), a project of the Retro Driver Consortium to support the Windows Driver Model on older microsoft OSes
-[^2] Windows 98 First Edition has known issues with sample rate and bit depth conversion, DirectSound and DOS sound. Microsoft does not recommend the use of WDM audio drivers with this OS.
+[^1]: [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm), a project of the Retro Driver Consortium to support the Windows Driver Model on older microsoft OSes
+[^2]: Windows 98 First Edition has known issues with sample rate and bit depth conversion, DirectSound and DOS sound. Microsoft does not recommend the use of WDM audio drivers with this OS.
 
 ## Supported Hardware
 

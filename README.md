@@ -7,27 +7,35 @@ This project is a High Definition Audio aka Azalia codec and controller driver f
 
 ## Supported Operating Systems
 
-|         **OS**         |   **Supported**  |                                        **Notes**                                        |
-|------------------------|------------------|-----------------------------------------------------------------------------------------|
-| Windows 3.x            | No               | Use SBEMU or Watler's World HDA driver instead                                          |
-| Windows NT 3.x, 4.0    | No               | May work using [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm)          |
-| Windows 95 all versions| No               | May work using [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm)          |
-| Windows 98 1st Edition | Yes*             | Loads but has known unfixable issues.           |
-| Windows 98se and Me    | Yes              | Limited to 16-bit audio and 96 khz sample rate                                          |
-| Windows 2000           | Yes              | Pre-SP3 limited to 16 bit audio                                                         |
-| Windows XP             | Yes              | Already has official HDA bus driver (KB888111)                                          |
+|           OS           | Supported |                   Notes                        |
+|------------------------|-----------|------------------------------------------------|
+| Windows 3.x            | No        | Use SBEMU or Watler's World HDA driver instead |
+| Windows NT 3.x, 4.0    | No        | May work if used with WINWDM[^1]               |
+| Windows 95 all versions| No        | May work if used with WINWDM[^1]               |
+| Windows 98 1st Edition | Yes[^2]   | Loads but has known unfixable issues.          |
+| Windows 98se and Me    | Yes       | Limited to 16-bit audio, 96 khz sample rate    |
+| Windows 2000           | Yes       | Pre-SP3 limited to 16 bit audio                |
+| Windows XP             | Yes       | Already has official HDA bus driver (KB888111) |
 
-* Windows 98 First Edition has known issues with sample rate and bit depth conversion, DirectSound and DOS sound, and Microsoft doesn't recommend the use of WDM audio drivers with this OS.
+[^1] [WINWDM](https://github.com/Retro-Driver-Consortium/rdc-winwdm), a project of the Retro Driver Consortium to support the Windows Driver Model on older microsoft OSes
+[^2] Windows 98 First Edition has known issues with sample rate and bit depth conversion, DirectSound and DOS sound. Microsoft does not recommend the use of WDM audio drivers with this OS.
 
 ## Supported Hardware
 
-This driver should generally function well in VMware, VirtualBox, and QEMU; with Intel, Nvidia, AMD & VIA chipset HD Audio controllers; and with Realtek, VIA, IDT, and Analog Devices HDA Codecs. There is experimental support for a few Creative Labs X-Fi cards which support the UAA spec (CA0110 and CA0112 based devices only). Because the HD Audio spec covers 22 years worth of devices, compatibility cannot be guaranteed. 
+Although much effort has been spent on compatibility testing, because the HD Audio spec covers thousands of devices manufactured over 22 years, compatibility cannot be guaranteed with all possible hardware. You may experience failure to load, crashes or hangs, complete silence, garbled or glitchy audio, possibly horrible screeching and popping noises or static.
 
-Audio over HDMI and DisplayPort is supported on Intel platforms through 9th Gen with any graphics driver, and on select AMD integrated and discrete GPUs with [Velocity9x](https://velocitydrivers.org/) drivers version 1.3.0 and newer.
+This driver should generally function well in VMware, VirtualBox, and QEMU; with Intel, Nvidia, AMD & VIA chipset HD Audio controllers; and with Realtek, VIA, IDT, and Analog Devices HDA Codecs. There is experimental support for a few Creative Labs X-Fi cards which support the UAA spec (CA0110 and CA0112 based devices only). 
 
-Platforms which do not provide a legacy IRQ to the HD Audio controller but need Message Signaled Interrupts (MSI) are not supported yet. Intel Atom SoC platforms with Smart Sound Technology (SST) only that have no HD Audio fallback will not be supported. AC'97 and the rest of the Creative X-Fi cards are out of scope for this project. 
+Audio over HDMI and DisplayPort is supported on Intel platforms through 3rd Gen Core-i series chipsets with any graphics driver, and on select other AMD & Intel integrated and discrete GPUs with [Velocity9x](https://velocitydrivers.org/) drivers version 1.3.0 and newer.
 
-This driver is dependent on the BIOS Pin Configuration defaults for selecting the correct output paths and there are no overrides yet for buggy BIOSes. You may experience failure to load, complete silence, garbled or glitchy audio, possibly horrible screeching and popping noises or static.
+Platforms which do not provide a legacy IRQ to the HD Audio controller but need Message Signaled Interrupts (MSI) are supported using polling. Intel Atom SoC platforms with Smart Sound Technology (SST) only that have no HD Audio fallback will not be supported. AMD platforms with AMD ACP only will not be supported. AC'97 and all Creative cards without a UAA compatible interface are out of scope for this project. 
+
+Audio input is now working since version 0.28 with the following remaining issues:
+
+- There is only one Input stream returning to the KMixer (a design inherited from the SB16 sample code). The highest priority input which is not muted in the mixer is connected to the single input. Mic > Line > CD
+- Only one microphone is supported so for laptops with internal and external mic, only the first microphone node found in the codec's node list will be used. Jack detection needs to be added for microphones, and impedance sensing for mic or line level as well if available.
+
+This driver is dependent on the BIOS Pin Configuration defaults for selecting the correct output paths. Incorrect pin configurations may be overridden by adding Registry keys to set up the codec manually. 
 
 If you want to use this software in some kind of business critical production application, I would highly recommend using a Sound Blaster Live, CMI8738 or any $2 USB Audio dongle instead. (Seriously, almost all of the cheapest USB Audio 1.0 class adapters work perfectly in 98se/Me.)
 
@@ -41,7 +49,7 @@ Windows 9x may need to be patched to function at all on modern hardware and > 51
 - If you get a dialog box saying "A file being copied is older than the file currently in use" for ksuser.dll and stream.sys, **Always keep the newer file.**
 - After first installation, wait a few  minutes to see if the speaker icon appears in the taskbar (the WDM audio components are installing and loading in the background). You must then restart for audio to work. If the Volume Control still does not appear after a restart, open the Multimedia control panel, click to select the "Show volume control on the taskbar" check box, then click OK and restart the computer again. If the WDM components will not install, try plugging in a USB audio device or see the workaround in issue #62 . 
 
-It is recommended but not strictly necessary to install DirectX 8.1 or newer after installing this driver as it contains some improvements to the kernel streaming components. You may also wish to install the WDM Audio Update from Microsoft, which is hotfix packages Q242937 and Q269601 for Windows 98 and KB308883 for windows 2000 before SP3.
+It is recommended but not strictly necessary to install DirectX 8.1 or newer after installing this driver as it contains some improvements to the kernel streaming components. You may also wish to install the WDM Audio Update from Microsoft, which is hotfix packages Q269601 for Windows 98 and KB308883 for windows 2000 before SP3.
 
 ### For best sound quality:
 Go to the Multimedia control panel, click the Advanced Properties button for the Playback device, go to the Performance tab and set Sample Rate Conversion Quality to Best (all the way to the right). Audio Acceleration may be set as desired but there is no hardware EAX support. 
@@ -58,7 +66,7 @@ Remove the HD Audio Controller device in Device Manager and restart. You may the
 - **I cannot guarantee compatibility with all real hardware. This driver may freeze, crash, fail to start or output horrible noises.**
 - Only supports up to 16-bit stereo audio at 48khz sample rate by default. Formats up to 96khz 32-bit can be enabled by setting Registry keys for Windows 2000 and up. This is because 9x doesn't make the best choices about resampling.
 - Recording is supported from line-in, microphone and CD sources but is experimental only
-- Single input and output audio stream, no hardware mixing
+- Single input and output audio streams, no hardware mixing
 - No EAX or other positional sound API support. EAX 2.0 can be done in software by DirectSound if the Audio Acceleration slider is set to Maximum. 
 - Audio latency is ~40 ms at best. This is a kernel limit
 - Bass and treble sliders in the Volume Control do not work
@@ -66,7 +74,7 @@ Remove the HD Audio Controller device in Device Manager and restart. You may the
 - HDMI audio requires support from the display driver to enable the transmission of audio packets. This is only supported for a few AMD video cards with use of Velocity9x versions 1.3.0 or newer.
 - Analog CD audio may not be mixed into the audio output. Use the steps described above to enable Digital Audio Extraction instead.
 - DRM Protected Audio path is not supported for Windows XP. I don't believe this can be added to an unsigned driver 
-- DOS Sound Blaster emulation is normally provided by Microsoft's WDM emulator `SBEMUL.SYS` which only supports 8-bit stereo digital sound and General MIDI but does not emulate OPL. You can use @sdz_mods 's VOPL3 to add OPL emulation for DOS. DOSBox can also be used to run games with OPL emulation. There is a patched version of SBEMUL available from SweetLow aka @LordOfMice which will support 16-bit digital sound (high DMA the same as low DMA).
+- DOS Sound Blaster emulation is normally provided by Microsoft's WDM emulator `SBEMUL.SYS` which only supports 8-bit stereo digital sound and General MIDI but does not emulate OPL. You can use [VOPL3](https://github.com/sdz-mods/VOPL3) by @sdz_mods or [W98SB](https://github.com/oblakhh/W98SB) by @oblakhh to add OPL emulation for DOS. DOSBox can also be used to run games with OPL emulation. There is a patched version of SBEMUL available from SweetLow aka @LordOfMice which will support 16-bit digital sound (high DMA the same as low DMA).
 
 
 ## Troubleshooting
@@ -91,24 +99,24 @@ You can send custom raw HDA verbs automatically after normal codec initializatio
 
 Set `InitVerbs` to the number of verbs to run (max **255**), then add sequentially numbered `REG_DWORD` values named `Init0000`, `Init0001`, ... (`Init0000`–`Init0254`, **decimal** numbering) in the order they should be sent:
 
-| Bits | Field |
-|------|-------|
-| 31:28 | Codec address (0–15) |
-| 27 | Indirect NID flag (usually 0) |
-| 26:20 | Node ID (NID) |
-| 19:8 | Verb (12-bit, left-aligned for 4-bit verbs like `0x200` / `0x300`) |
-| 7:0 | Payload |
+| Bits  | Field                                                          |
+|-------|----------------------------------------------------------------|
+| 31:28 | Codec address (0–15)                                           |
+| 27    | Indirect NID flag (usually 0)                                  |
+| 26:20 | Node ID (NID)                                                  |
+| 19:8  | Verb (12-bit, left-aligned for 4-bit verbs like 0x200 / 0x300) |
+| 7:0   | Payload  (16 bits from 0:15 for 4-bit verbs)                   |
 
 **Example in `HDA.inf`:**
 ```inf
 HKR,Settings,InitVerbs,0x00010001,2
-HKR,Settings,Init0000,0x00010001,0x01470F69
+HKR,Settings,Init0000,0x00010001,0x01270F69
 HKR,Settings,Init0001,0x00010001,0x01470740
 ```
 
-To inspect widgets and test verbs interactively before adding them to the Registry, use `tools\hdaprobe\hdaprobe.cpp`:
-- `hdaprobe dump [codec]` — dump AFG and widget info (all codecs if omitted)
-- `hdaprobe verb <hex> [hex ...]` — send one or more raw 32-bit HDA verbs and print their responses
+To inspect widgets and test verbs interactively before adding them to the Registry, use `tools\hdaprobe.exe`:
+- `hdaprobe dump [codec]`  dump list of AFG and widget info (all codecs if omitted)
+- `hdaprobe verb <hex> [hex ...]`  send one or more raw 32-bit HDA verbs and print their responses
 
 ## Contributing
 
@@ -116,13 +124,14 @@ For build instructions, see the file [Building.md](BUILDING.md)
 
 The release build of the driver is in the src\objfre\i386 folder of the release archives, the debug build is in src\obkchk\i386.
 
-Testing and feedback from anyone who can run this driver on a variety of real hardware with a [kernel debugger](https://bikodbg.com/blog/2021/08/win98-ddk/) installed will be appreciated. 
+Testing and feedback from anyone who can run this driver on a variety of real hardware will be appreciated. 
 
-Pull requests or issues may be submitted at the project's GitHub page. Please only send pull requests for code that has been built and tested. We reserve the right to review, rework, or reject any and all pull requests.  
+Pull requests or issues may be submitted at the project's GitHub page. Please only send pull requests for code that has been built and tested. We reserve the right to review, rework, or reject any and all pull requests.
 
 ## AI Disclaimer
 
-Though the vast majority of the code in this project is human written, Generative AI (Large Language Model) tools have been used for research, debugging help, and writing small amounts of the code (C++ class and interface definitions, some memory safety fixes, one refactoring attempt with Copilot that ended in me manually fixing everything anyway).
+Though the majority of the code in this project is human written, Generative AI (Large Language Model) tools have been used for research, debugging help, and writing small amounts of the code. 
+Update as of version 0.28: Audio input was implemented with more AI assistance than usual through Google Antigravity IDE. 
 
 I do not intend to make this a "Vibe Coded" project; all bugs are the fault and responsibility of the humans that submit the code. If you open a pull request, please prove that you understand what you're adding.
 

@@ -678,6 +678,7 @@ HKR,Settings,PollingMode,0x00010001,0
 ;; Optional startup override verbs sent after normal codec initialization
 ;; InitVerbs sets the count (decimal, max 255); verbs are REG_DWORD values named Init0000..Init0254 (decimal)
 ;; Bit layout: [31:28] Codec Addr | [27] Indirect NID | [26:20] Node ID | [19:8] Verb | [7:0] Payload
+;; These commands are sent blindly and the return value is not checked. 
 ;HKR,Settings,InitVerbs,0x00010001,2
 ;HKR,Settings,Init0000,0x00010001,0x01270F69
 ;HKR,Settings,Init0001,0x00010001,0x01470740

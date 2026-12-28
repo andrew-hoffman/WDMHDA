@@ -1176,7 +1176,7 @@ CAdapterCommon::TryInitializeCodecSlot(
 	
 	//create and initialize codec object
 	HDA_Codec* pCodec = 
-		new(NonPagedPool) HDA_Codec(Settings.useSPDIF, Settings.useAltOut, codec_number, pci_sid, this);
+		new(NonPagedPool) HDA_Codec(codec_number, pci_sid, Settings, this);
 
 	if (!pCodec){
 		DOUT(DBG_ERROR, ("Could not create codec object!"));

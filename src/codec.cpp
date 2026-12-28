@@ -208,11 +208,11 @@ static ULONG lookup_codec_quirks
  * Constructor - Initializes a codec object
  */
 HDA_Codec::HDA_Codec
-(BOOLEAN spdif, BOOLEAN altOut, UCHAR address, ULONG pci_sid, IAdapterCommon* adapter)
+(UCHAR address, ULONG pci_sid, HDA_SETTINGS Settings, IAdapterCommon* adapter)
     : pAdapter(adapter),
       codec_address(address),
-      useSpdif(spdif),
-      useAltOut(altOut),
+      useSpdif(TRUE),
+      useAltOut(FALSE),
       codec_id(0),
 	  codec_subsystem_id(0),
 	  controller_subsystem_id(pci_sid),
@@ -258,6 +258,9 @@ HDA_Codec::HDA_Codec
 	RtlZeroMemory(pin_mic_in_nodes, sizeof(pin_mic_in_nodes));
 	RtlZeroMemory(pin_line_in_nodes, sizeof(pin_line_in_nodes));
 	RtlZeroMemory(adc_nodes, sizeof(adc_nodes));
+	
+	useSpdif = Settings.useSPDIF;
+	useAltOut = Settings.useAltOut;
 }
 
 /*****************************************************************************
@@ -298,16 +301,16 @@ STDMETHODIMP HDA_Codec::InitializeCodec()
 	if(codec_ven == 0x10ec){
 		isRealtek = TRUE;
 	}
+	
+	//Realtek ALC280 needs a longer delay after reset
+	//otherwise any read but the codec ID gives an error.
+	KeStallExecutionProcessor(500);
 
 	revision_id = send_verb(0, 0xF00, 0x02);
 
 	//log basic codec info
 	DbgPrint( "\nCodec #%d VID:0x%04X PID:0x%04X REV:0x%08X\n", 
 	codec_address, codec_ven, codec_dev, revision_id);
-
-	//Realtek ALC280 needs a longer delay after reset
-	//otherwise any read but the codec ID gives an error.
-	KeStallExecutionProcessor(500);
 
 	//find Audio Function Groups
 	ULONG response = send_verb(0, 0xF00, 0x04);

@@ -335,7 +335,7 @@ private:
 public:
     BOOLEAN SupportsPcSpeaker() { return (BOOLEAN)(beep_amp_node != 0 && beep_amp_caps != 0); }
     void SetPcSpeaker(UCHAR left, UCHAR right, BOOLEAN muteLeft, BOOLEAN muteRight);
-    explicit HDA_Codec(BOOLEAN useSpdif, BOOLEAN useAltOut, UCHAR num, ULONG pci_sid, IAdapterCommon* adapter);
+    explicit HDA_Codec(UCHAR num, ULONG pci_sid, HDA_SETTINGS Settings, IAdapterCommon* adapter);
     ~HDA_Codec();
 
 	STDMETHODIMP InitializeCodec();

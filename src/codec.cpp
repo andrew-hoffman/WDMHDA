@@ -213,6 +213,7 @@ HDA_Codec::HDA_Codec
       codec_address(address),
       useSpdif(TRUE),
       useAltOut(FALSE),
+      skipCodecParser(FALSE),
       codec_id(0),
 	  codec_subsystem_id(0),
 	  controller_subsystem_id(pci_sid),
@@ -261,6 +262,7 @@ HDA_Codec::HDA_Codec
 	
 	useSpdif = Settings.useSPDIF;
 	useAltOut = Settings.useAltOut;
+	skipCodecParser = Settings.skipCodecParser;
 }
 
 /*****************************************************************************
@@ -415,6 +417,16 @@ STDMETHODIMP HDA_Codec::initialize_audio_function_group(ULONG afg_node_number) {
 
 	if (codec_quirks & HDA_QUIRK_ALC292_DELL_M4800) {
 		ApplyAlc292HeadphoneMode();
+	}
+
+	// Apply pre-parser pin configuration / init verbs from Registry for this codec
+	// after AFG reset/power-up so they are not wiped out before the parser reads them.
+	pAdapter->ApplyInitVerbsFromRegistry((LONG)codec_address);
+
+	if (skipCodecParser) {
+		DOUT(DBG_SYSINFO, ("SkipCodecParser is set; skipping codec parser for codec %d AFG 0x%x",
+			codec_address, afg_node_number));
+		return STATUS_SUCCESS;
 	}
 
 	//read available info

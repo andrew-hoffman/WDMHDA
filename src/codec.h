@@ -267,6 +267,7 @@ private:
     
     BOOLEAN useSpdif;                   // Use SPDIF flag
     BOOLEAN useAltOut;                  // Use alternate output flag
+    BOOLEAN skipCodecParser;            // Skip AFG topology parser flag
     
     HDA_OUTPUT_MODE selected_output_mode;
     ULONG length_of_node_path;

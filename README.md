@@ -89,29 +89,38 @@ Remove the HD Audio Controller device in Device Manager and restart. You may the
 - Watch the debug messages come in, they should explain why the driver is failing to start 
 - Save the log file from Debug View and post it to an issue or discussion thread here. 
 
-### Startup Override Verbs (`InitVerbs` Registry Keys)
+### Startup Verbs (`InitVerbs`, `PostVerbs`, and `SkipCodecParser` Registry Keys)
 
-You can send custom raw HDA verbs automatically after normal codec initialization by adding `REG_DWORD` values under the driver's `Settings` registry key:
+HD Audio Codecs are configured by sending Verbs over the serial link. WDMHDA contains a parser that tries to configure all codecs automatically but it may not account for all possible quirks, configurations, or special hardware features.
+
+Advanced users may send raw HDA verbs by adding `REG_DWORD` values under the driver's `Settings` registry key:
 - **Windows 98SE / Me:** `HKLM\System\CurrentControlSet\Services\Class\MEDIA\000x\Settings`
 - **Windows 2000 / XP:** `HKLM\System\CurrentControlSet\Control\Class\{4D36E96C-E325-11CE-BFC1-08002BE10318}\000x\Settings`
 
 (`000x` is the instance key for your HD Audio device.)
 
-Set `InitVerbs` to the number of verbs to run (max **255**), then add sequentially numbered `REG_DWORD` values named `Init0000`, `Init0001`, ... (`Init0000`–`Init0254`, **decimal** numbering) in the order they should be sent:
+- **`InitVerbs` / `Init0000`–`Init0254`**: Sent before the codec parser runs (after AFG reset/power-up and quirk/GPIO setup for each codec, so Pin Configuration overrides are seen by the parser).
+- **`PostVerbs` / `Post0000`–`Post0254`**: Sent after the codec parser has finished (or after `InitVerbs` if `SkipCodecParser` is `1`).
+- **`SkipCodecParser`**: Set to `1` to skip the AFG topology parser inside `HDA_Codec::initialize_audio_function_group()` while keeping codec objects initialized and applying `InitVerbs` / `PostVerbs`. You will have to do your own codec init with the verb lists or the hdaprobe tool. 
+
+Set `InitVerbs` / `PostVerbs` to the number of verbs to run (max **255**), then add sequentially numbered `REG_DWORD` values (`Init0000`-`Init0254` or `Post0000`-`Post0254`, **decimal** numbering) in the order they should be sent:
 
 | Bits  | Field                                                          |
 |-------|----------------------------------------------------------------|
-| 31:28 | Codec address (0–15)                                           |
+| 31:28 | Codec address (0-15)                                           |
 | 27    | Indirect NID flag (usually 0)                                  |
 | 26:20 | Node ID (NID)                                                  |
 | 19:8  | Verb (12-bit, left-aligned for 4-bit verbs like 0x200 / 0x300) |
-| 7:0   | Payload  (16 bits from 0:15 for 4-bit verbs)                   |
+| 7:0   | Payload (16 bits from 0:15 for 4-bit verbs)                    |
 
 **Example in `HDA.inf`:**
 ```inf
+HKR,Settings,SkipCodecParser,0x00010001,0
 HKR,Settings,InitVerbs,0x00010001,2
 HKR,Settings,Init0000,0x00010001,0x01270F69
 HKR,Settings,Init0001,0x00010001,0x01470740
+HKR,Settings,PostVerbs,0x00010001,1
+HKR,Settings,Post0000,0x00010001,0x01470740
 ```
 
 To inspect widgets and test verbs interactively before adding them to the Registry, use `tools\hdaprobe.exe`:

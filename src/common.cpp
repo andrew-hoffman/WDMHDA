@@ -426,7 +426,7 @@ CAdapterCommon::Init
         return ntStatus;
 	} else {
 		DbgPrint( "\nInit Controller Succeeded! 0x%X\n", ntStatus);
-		ApplyInitVerbsFromRegistry();
+		ApplyPostVerbsFromRegistry();
 	}
 
 	//
@@ -733,46 +733,33 @@ CAdapterCommon::SetWaveServiceGroup
     }
 }
 
-
 /*****************************************************************************
  * CAdapterCommon::InitHDAController
  *****************************************************************************
- * Initialize the HDA controller. Only call this from IRQL = Passive
+ * Initialize the HDA controller and all Codecs under it. 
+ * Only call this from IRQL = Passive
  */
-
 STDMETHODIMP CAdapterCommon::InitHDAController (void)
 {
     PAGED_CODE ();
-	UCHAR codec_number;
-	ULONG statestsCodecCandidates = 0;
-	UCHAR corbSzCap, rirbSzCap;
 	int timeout;
-    
-	NTSTATUS ntStatus = STATUS_UNSUCCESSFUL;
 
     DOUT (DBG_PRINT, ("[CAdapterCommon::InitHDAController]"));
 
 	//TODO: try to stop all possible running streams before resetting?
 
 	//we're not supposed to write to any registers before reset
-
 	statests = readUSHORT(0x0E);
-	DOUT(DBG_SYSINFO, ("STATESTS = %X", statests ));
+	DOUT(DBG_SYSINFO, ("STATESTS = %X", statests));
 
-	//maybe skip controller reset if flag is set and there's
-	//already a codec in statests
-
+	//maybe skip controller reset if flag is set and there's already a codec in statests
 	if ((statests != 0) && Settings.skipControllerReset) {
 		DOUT(DBG_SYSINFO, ("Skipping reset"));
 	} else {
-		
-		//Reset the whole controller
 		DOUT(DBG_SYSINFO, ("Resetting HDA Controller"));
-		
+
 		//write 0 to GCTL to put the controller into reset
-		writeUCHAR(0x08,0x0);
-		
-		//wait for reset start acknowledgement
+		writeUCHAR(0x08, 0x0);
 		for (timeout = 10000; timeout > 0; timeout--) {
 			KeStallExecutionProcessor(1);
 			if ((readUCHAR(0x08) & 0x1) == 0x0) {
@@ -781,22 +768,18 @@ STDMETHODIMP CAdapterCommon::InitHDAController (void)
 			}
 		}
 		if (timeout <= 0) {
-			DOUT(DBG_ERROR, ("Controller Reset Start Timeout, GCTL=%X",readUCHAR(0x08)));
+			DOUT(DBG_ERROR, ("Controller Reset Start Timeout, GCTL=%X", readUCHAR(0x08)));
 			return STATUS_UNSUCCESSFUL;
 		}
 
 		//try to disable interrupts immediately
-		writeULONG (0x20, 0x0);
-
+		writeULONG(0x20, 0x0);
 		KeStallExecutionProcessor(1000);
 
 		//acknowledge reset
-		writeUCHAR(0x08,0x1);
+		writeUCHAR(0x08, 0x1);
+		writeULONG(0x20, 0x0);
 
-		//try to disable interrupts again
-		writeULONG (0x20, 0x0);
-	
-		//wait for reset complete
 		for (timeout = 10000; timeout > 0; timeout--) {
 			KeStallExecutionProcessor(1);
 			if ((readUCHAR(0x08) & 0x1) == 0x1) {
@@ -805,345 +788,270 @@ STDMETHODIMP CAdapterCommon::InitHDAController (void)
 			}
 		}
 		if (timeout <= 0) {
-				DOUT(DBG_ERROR, ("Controller Reset Start Timeout, GCTL=%X",readUCHAR(0x08)));
-				return STATUS_UNSUCCESSFUL;
+			DOUT(DBG_ERROR, ("Controller Reset Complete Timeout, GCTL=%X", readUCHAR(0x08)));
+			return STATUS_UNSUCCESSFUL;
 		}
 
-		// now we're supposed to wait at least 521us for codec reset events before continuing
+		// Wait at least 521us for codec reset events before continuing
 		DOUT(DBG_SYSINFO, ("waiting for codecs to enumerate on link"));
 		KeStallExecutionProcessor(1000);
 	}
 
 	//disable interrupts again just to be sure
-	writeULONG (0x20, 0x0);
+	writeULONG(0x20, 0x0);
 
-	// clear dma position buffer address
-	writeULONG (0x70, 0);
-	writeULONG (0x74, 0);
- 
+	//clear DMA position buffer address
+	writeULONG(0x70, 0);
+	writeULONG(0x74, 0);
+
 	//disable stream synchronization at both registers it could be
-	writeULONG (0x34, 0);
-	writeULONG (0x38, 0);
+	writeULONG(0x34, 0);
+	writeULONG(0x38, 0);
 
 	//stop CORB and RIRB
-	writeUCHAR (0x4C, 0x0);
-	writeUCHAR (0x5C, 0x0);
+	writeUCHAR(0x4C, 0x0);
+	writeUCHAR(0x5C, 0x0);
 
 	//check how many codecs enumerated
 	statests = readUSHORT(0x0E);
-	DOUT(DBG_SYSINFO, ("STATESTS = %X", statests ));
-
-	//this may read zero and will have to search blind
-	//also other codecs can show up later with docking.
-	//would need to enable WAKEEN interrupts (register 0x0C) to handle later additions
-
-	if (Settings.forcePioMode){
-		goto hda_use_pio_interface;
-	}
- 
-	//Setup CORB:
-
-	//1. corb memory physical address
-	writeULONG (0x40, CorbBuffer.AlignedLogicalAddress.LowPart);
-	if (is64OK){
-		writeULONG (0x44, CorbBuffer.AlignedLogicalAddress.HighPart);
-	}
-	else {
-		writeULONG (0x44, 0);
-	}
-
-	//2. number of corb buffer entries
-	//check supported and set it to max possible 
-	corbSzCap = readUCHAR (0x4E) & 0xF0;
-
-	if (corbSzCap & 0x40){
-		//max corb size is 256 entries
-		DOUT (DBG_SYSINFO, ("Corb size 256 entries"));
-		CorbBuffer.NumberOfEntries = 256;
-		writeUCHAR (0x4E, corbSzCap | 0x2);
-	} else if (corbSzCap & 0x20){
-		//max corb size is 16 entries
-		DOUT (DBG_SYSINFO, ("Corb size 16 entries"));
-		CorbBuffer.NumberOfEntries = 16;
-		writeUCHAR (0x4E, corbSzCap | 0x1);
-	} else if (corbSzCap & 0x10){
-		//max corb size is 2 entries
-		DOUT (DBG_SYSINFO, ("Corb size 2 entries"));
-		CorbBuffer.NumberOfEntries = 2;
-		writeUCHAR (0x4E, corbSzCap | 0x0);
-	} else {
-		//CORB not supported, need to use PIO
-		DOUT (DBG_ERROR, ("CORB only supports PIO"));
-		goto hda_use_pio_interface;
-		//return STATUS_UNSUCCESSFUL;
-	}
-
-	//3. Reset corb read pointer
-	writeUSHORT (0x4A, 0x8000); //write a 1 to bit 15
+	DOUT(DBG_SYSINFO, ("STATESTS = %X", statests));
 	
-	//wait for bit to change to 1 to indicate reset start
-
-	//note: VMWare and Nforce chipsets never return a 1 here
-	//VMWare is forced to PIO by the vendor ID.
-
-	for (timeout = 10000; timeout > 0; timeout--) {
-		KeStallExecutionProcessor(1);
-		//read back the 1 to verify reset
-		if (readUSHORT(0x4A) & 0x8000) break;
-
-	}
-	if (timeout <= 0) {
-		//still turn off the reset line
-		writeUSHORT(0x4A, 0x0000);
-		DOUT(DBG_ERROR, ("CORB Reset 1 timeout"));
-		//don't fall back to PIO.
-		//goto hda_use_pio_interface;
-	}
-
-	//then write a 0 and read back the 0 to verify a clear
-	writeUSHORT(0x4A, 0x0000);
-	for (timeout = 10000; timeout > 0; timeout--) {
-		KeStallExecutionProcessor(1);
-
-		if ((readUSHORT(0x4A) & 0x8000) == 0x0) break;				
-	}
-	if (timeout <= 0) {
-		DOUT(DBG_ERROR, ("CORB Reset 0 timeout, Falling back to PIO"));
-		goto hda_use_pio_interface;
-	}
-	
-	//4. reset CORBWP to zero
-	writeUSHORT (0x48,0);
-	CorbBuffer.BufferPointer = 1; //always points to next free entries
-
-	//Setup RIRB:
-	//1. memory address
-	writeULONG (0x50, RirbBuffer.AlignedLogicalAddress.LowPart);
-	if (is64OK){
-		writeULONG (0x54, RirbBuffer.AlignedLogicalAddress.HighPart);
-	}
-	else {
-		writeULONG (0x54, 0);
-	}
-
-	//2. rirb number of entries (each entries is 8 bytes)
-	rirbSzCap = readUCHAR (0x5E) & 0xF0;
-	if (rirbSzCap  & 0x40){
-		//max rirb size is 256 entries
-		DOUT (DBG_SYSINFO, ("rirb size 256 entries"));
-		RirbBuffer.NumberOfEntries = 256;
-		writeUCHAR (0x5E, rirbSzCap | 0x2);
-	} else if (rirbSzCap & 0x20){
-		//max rirb size is 16 entries
-		DOUT (DBG_SYSINFO, ("rirb size 16 entries"));
-		RirbBuffer.NumberOfEntries = 16;
-		writeUCHAR (0x5E, rirbSzCap | 0x1);
-	} else if (rirbSzCap & 0x10){
-		//max rirb size is 2 entries
-		DOUT (DBG_SYSINFO, ("rirb size 2 entries"));
-		RirbBuffer.NumberOfEntries = 2;
-		writeUCHAR (0x5E, rirbSzCap | 0x0);
-	} else {
-		//rirb not supported, need to use PIO
-		DOUT (DBG_ERROR, ("RIRB only supports PIO"))
-		goto hda_use_pio_interface;
-	}
-
-	//3. reset RIRB write pointer to 0th entries
-	writeUSHORT (0x58, 0x8000);
-	KeStallExecutionProcessor(10);
-	
-	//4. clear RIRB response count
-	writeUSHORT(0x5A, 0);
-
-	//5. disable RIRB interrupts
-	writeUSHORT(0x5C, 0);
-	RirbBuffer.BufferPointer = 1; //always points to next free entries
-
-	//Set DMA Position Buffer physical address
-	writeULONG (0x70, DmaPosBuffer.AlignedLogicalAddress.LowPart);
-	if (is64OK){
-		writeULONG (0x74, DmaPosBuffer.AlignedLogicalAddress.HighPart);
-	}
-	else {
-		writeULONG (0x74, 0);
-	}
-
-	if (Settings.useDmaPos){
-		// turn on dma position transfer
-		writeULONG (0x70, DmaPosBuffer.AlignedLogicalAddress.LowPart | 0x1);
-	}
-
-
-	KeStallExecutionProcessor(10);
-	
-	//Start CORB and RIRB.
-	//All DMA buffers should be zeroed when allocated
-	//I think the HDA controller will also zero the memory on 1st start 
-	writeUCHAR (0x4C, 0x2);
-
-	//wait for CORBRUN to read back as 1
-	for (timeout = 10000; timeout > 0; timeout--) {
-		KeStallExecutionProcessor(1);
-		if ((readUCHAR(0x4C) & 0x2) != 0) break;				
-	} if (timeout <= 0) {
-		DOUT(DBG_ERROR, ("CORB Run timeout, Falling back to PIO"));
-		goto hda_use_pio_interface;
-	}
-
-	writeUCHAR (0x5C, 0x2);
-
-	//wait for RIRBRUN to read back as 1
-	for (timeout = 10000; timeout > 0; timeout--) {
-		KeStallExecutionProcessor(1);
-		if ((readUCHAR(0x5C) & 0x2) != 0) break;				
-	} if (timeout <= 0) {
-		DOUT(DBG_ERROR, ("RIRB Run timeout, Falling back to PIO"));
-		goto hda_use_pio_interface;
-	}
-
-	communication_type = HDA_CORB_RIRB;
-
-	//Find codecs on the link.
-	//check codecs enumerated in STATESTS first if available
-
-	//TODO: rewrite without the gotos!
-	if(statests == 0) {
-		if (Settings.allowBlindProbe) {
-			goto blind_probe;
-		} else {
-			DOUT (DBG_SYSINFO, ("STATESTS reported 0 codecs and AllowBlindProbe is 0, trying PIO"));
-			goto hda_use_pio_interface;
-		}
-	}
-	
-	DOUT (DBG_SYSINFO, ("Probing codecs found in STATESTS with CORB/RIRB"));
-	statestsCodecCandidates = 0;
-
-	for(codec_number = 0; codec_number < 16; codec_number++) {
-
-		if (((statests >> codec_number) & 1) == 0)
-			continue;
-		statestsCodecCandidates++;
-		
-		ntStatus = TryInitializeCodecSlot(codec_number, "CORB/RIRB");
-
-	}
-	DOUT (DBG_SYSINFO, ("STATESTS reported %d codecs, initialized %d", statestsCodecCandidates, codecCount));
-
-	if (codecCount > 0){
-		DOUT (DBG_SYSINFO, ("Initialized %d codecs", codecCount));
-		return STATUS_SUCCESS;
-    }
-
-	if (!Settings.allowBlindProbe) {
-		DOUT (DBG_SYSINFO, ("No codecs initialized from STATESTS, skipping blind probe on CORB/RIRB"));
-		goto hda_use_pio_interface;
-	}
-
-blind_probe:
-
-	DOUT (DBG_SYSINFO, ("Probing codecs by CORB/RIRB blind"));
-
-	//If we haven't found anything yet, resort to blindly trying to reset each codec
-	for (codec_number = 0; codec_number < 16; codec_number++) {
-		
-		//send codec reset command (Realtek needs it before it will respond to IDs?)
-		//there won't be a response
-		hda_send_verb(codec_number, 1, 0x7ff, 0);
-
-		//stall for at least 477 clocks for codec reset turnaround
-		KeStallExecutionProcessor(500);		
-		
-		ntStatus = TryInitializeCodecSlot(codec_number, "CORB/RIRB");
-	}
-	if (codecCount == 0){
-		//if we got to last codec and no codecs were successfully initialized
-		DOUT (DBG_ERROR, ("No codecs found by blind probing thru CORB/RIRB, falling back to PIO"));
-	} else if (codecCount > 0){
-		DOUT (DBG_SYSINFO, ("Initialized %d codecs", codecCount));
-		return STATUS_SUCCESS;
-    }
-	
-hda_use_pio_interface:
-
-	DOUT (DBG_SYSINFO, ("Using Immediate Command Interface."));
-	communication_type = HDA_PIO;
-
-	//stop CORB and RIRB:
-	//Clear CORBRST and RIRBRST if they're on (if that timed out)
-	if(readUSHORT (0x4A)) writeUSHORT (0x4A, 0);
-	if(readUSHORT (0x58)) writeUSHORT (0x58, 0);
-
-	//clear CORBRUN bits
-	writeUCHAR (0x4C, 0x0);
-	//wait for CORBRUN to read back as 0
-	for (timeout = 10000; timeout > 0; timeout--) {
-		KeStallExecutionProcessor(1);
-		if ((readUSHORT(0x4C)  & 0x2) == 0x0) break;				
-	}
-	
-	//clear RIRBRUN
-	writeUCHAR (0x5C, 0x0);
-	//wait for RIRBRUN to read back as 0
-	for (timeout = 10000; timeout > 0; timeout--) {
-		KeStallExecutionProcessor(1);
-		if ((readUSHORT(0x5C) & 0x2) == 0x0) break;				
-	}
-	//Optionally clear pending RIRB interrupt status bits.
-	if(readUCHAR (0x5D) & 1) writeUCHAR (0x5D, 0x1);
-
-	//if Statests != 0 then probe codecs we know about
-	if (statests != 0){
-		DOUT (DBG_SYSINFO, ("Probing codecs found in STATESTS with PIO"));
-		statestsCodecCandidates = 0;
-
-		for(codec_number = 0; codec_number < 16; codec_number++) {
-
-			if (((statests >> codec_number) & 1) == 0)
-				continue;
-			statestsCodecCandidates++;
-
-			ntStatus = TryInitializeCodecSlot(codec_number, "PIO");
-
-		}
-		DOUT (DBG_SYSINFO, ("STATESTS reported %d codecs, initialized %d", statestsCodecCandidates, codecCount));
-
-		if (codecCount > 0){
-			DOUT (DBG_SYSINFO, ("Initialized %d codecs", codecCount));
+	//Try probing codecs on link with CORB/RIRB first
+	if (!Settings.forcePioMode && StartCorbRirb()) {
+		if (NT_SUCCESS(ProbeCodecsOnInterface("CORB/RIRB"))) {
 			return STATUS_SUCCESS;
 		}
 	}
 
-	//Otherwise probe codecs blindly if allowed
-	if (!Settings.allowBlindProbe) {
-		DOUT (DBG_SYSINFO, ("Skipping blind probe on PIO (AllowBlindProbe is 0)"));
-		return STATUS_UNSUCCESSFUL;
+	//Fall back to Immediate Command Interface (PIO)
+	DOUT(DBG_SYSINFO, ("Using Immediate Command Interface."));
+	StopCorbRirb();
+	communication_type = HDA_PIO;
+
+	return ProbeCodecsOnInterface("PIO");
+}
+
+/*****************************************************************************
+ * CAdapterCommon::StartCorbRirb
+ *****************************************************************************
+ * Configures and starts CORB, RIRB, and the DMA position buffer.
+ * Returns TRUE if CORB/RIRB are running, FALSE to fall back to PIO.
+ */
+STDMETHODIMP_(BOOLEAN)
+CAdapterCommon::StartCorbRirb(void)
+{
+	PAGED_CODE();
+
+	UCHAR corbSzCap, rirbSzCap;
+	int timeout;
+
+	// Setup CORB:
+	// 1. CORB memory physical address
+	writeULONG(0x40, CorbBuffer.AlignedLogicalAddress.LowPart);
+	writeULONG(0x44, is64OK ? CorbBuffer.AlignedLogicalAddress.HighPart : 0);
+
+	// 2. Set number of CORB buffer entries to max supported
+	corbSzCap = readUCHAR(0x4E) & 0xF0;
+	if (corbSzCap & 0x40) {
+		DOUT(DBG_SYSINFO, ("Corb size 256 entries"));
+		CorbBuffer.NumberOfEntries = 256;
+		writeUCHAR(0x4E, corbSzCap | 0x2);
+	} else if (corbSzCap & 0x20) {
+		DOUT(DBG_SYSINFO, ("Corb size 16 entries"));
+		CorbBuffer.NumberOfEntries = 16;
+		writeUCHAR(0x4E, corbSzCap | 0x1);
+	} else if (corbSzCap & 0x10) {
+		DOUT(DBG_SYSINFO, ("Corb size 2 entries"));
+		CorbBuffer.NumberOfEntries = 2;
+		writeUCHAR(0x4E, corbSzCap | 0x0);
+	} else {
+		DOUT(DBG_ERROR, ("CORB only supports PIO"));
+		return FALSE;
 	}
 
-	DOUT (DBG_SYSINFO, ("Probing codecs by PIO blind"));
-	for (codec_number = 0; codec_number < 16; codec_number++) {
-		
-		//send codec reset command, there won't be a response
-		hda_send_verb(codec_number, 1, 0x7ff, 0);
-		
-		//wait 1ms
-		KeStallExecutionProcessor(1000);
-
-		ntStatus = TryInitializeCodecSlot(codec_number, "PIO");
+	// 3. Reset CORB read pointer
+	writeUSHORT(0x4A, 0x8000);
+	for (timeout = 10000; timeout > 0; timeout--) {
+		KeStallExecutionProcessor(1);
+		if (readUSHORT(0x4A) & 0x8000) break;
 	}
-	if (codecCount == 0){
-			//if we got to last codec and no responses from any of them
-			DOUT (DBG_ERROR, ("No codecs found by blind probing on PIO. Giving up."));
-			return STATUS_UNSUCCESSFUL;
+	if (timeout <= 0) {
+		// Note: VMware and nForce chipsets never return 1 here.
+		writeUSHORT(0x4A, 0x0000);
+		DOUT(DBG_ERROR, ("CORB Reset 1 timeout"));
+	}
+
+	writeUSHORT(0x4A, 0x0000);
+	for (timeout = 10000; timeout > 0; timeout--) {
+		KeStallExecutionProcessor(1);
+		if ((readUSHORT(0x4A) & 0x8000) == 0x0) break;
+	}
+	if (timeout <= 0) {
+		DOUT(DBG_ERROR, ("CORB Reset 0 timeout, Falling back to PIO"));
+		return FALSE;
+	}
+
+	// 4. Reset CORBWP to zero
+	writeUSHORT(0x48, 0);
+	CorbBuffer.BufferPointer = 1;
+
+	// Setup RIRB:
+	// 1. RIRB memory physical address
+	writeULONG(0x50, RirbBuffer.AlignedLogicalAddress.LowPart);
+	writeULONG(0x54, is64OK ? RirbBuffer.AlignedLogicalAddress.HighPart : 0);
+
+	// 2. Number of RIRB entries (8 bytes each)
+	rirbSzCap = readUCHAR(0x5E) & 0xF0;
+	if (rirbSzCap & 0x40) {
+		DOUT(DBG_SYSINFO, ("rirb size 256 entries"));
+		RirbBuffer.NumberOfEntries = 256;
+		writeUCHAR(0x5E, rirbSzCap | 0x2);
+	} else if (rirbSzCap & 0x20) {
+		DOUT(DBG_SYSINFO, ("rirb size 16 entries"));
+		RirbBuffer.NumberOfEntries = 16;
+		writeUCHAR(0x5E, rirbSzCap | 0x1);
+	} else if (rirbSzCap & 0x10) {
+		DOUT(DBG_SYSINFO, ("rirb size 2 entries"));
+		RirbBuffer.NumberOfEntries = 2;
+		writeUCHAR(0x5E, rirbSzCap | 0x0);
+	} else {
+		DOUT(DBG_ERROR, ("RIRB only supports PIO"));
+		return FALSE;
+	}
+
+	// 3. Reset RIRB write pointer to 0
+	writeUSHORT(0x58, 0x8000);
+	KeStallExecutionProcessor(10);
+
+	// 4. Clear RIRB response count
+	writeUSHORT(0x5A, 0);
+
+	// 5. Disable RIRB interrupts
+	writeUSHORT(0x5C, 0);
+	RirbBuffer.BufferPointer = 1;
+
+	// Set DMA Position Buffer physical address
+	writeULONG(0x70, DmaPosBuffer.AlignedLogicalAddress.LowPart);
+	writeULONG(0x74, is64OK ? DmaPosBuffer.AlignedLogicalAddress.HighPart : 0);
+	if (Settings.useDmaPos) {
+		writeULONG(0x70, DmaPosBuffer.AlignedLogicalAddress.LowPart | 0x1);
+	}
+
+	KeStallExecutionProcessor(10);
+
+	// Start CORB and RIRB
+	writeUCHAR(0x4C, 0x2);
+	for (timeout = 10000; timeout > 0; timeout--) {
+		KeStallExecutionProcessor(1);
+		if ((readUCHAR(0x4C) & 0x2) != 0) break;
+	}
+	if (timeout <= 0) {
+		DOUT(DBG_ERROR, ("CORB Run timeout, Falling back to PIO"));
+		return FALSE;
+	}
+
+	writeUCHAR(0x5C, 0x2);
+	for (timeout = 10000; timeout > 0; timeout--) {
+		KeStallExecutionProcessor(1);
+		if ((readUCHAR(0x5C) & 0x2) != 0) break;
+	}
+	if (timeout <= 0) {
+		DOUT(DBG_ERROR, ("RIRB Run timeout, Falling back to PIO"));
+		return FALSE;
+	}
+
+	communication_type = HDA_CORB_RIRB;
+	return TRUE;
+}
+
+/*****************************************************************************
+ * CAdapterCommon::StopCorbRirb
+ *****************************************************************************
+ * Stops CORB and RIRB and clears any lingering reset/interrupt bits.
+ */
+STDMETHODIMP_(void)
+CAdapterCommon::StopCorbRirb(void)
+{
+	PAGED_CODE();
+
+	int timeout;
+
+	if (readUSHORT(0x4A)) writeUSHORT(0x4A, 0);
+	if (readUSHORT(0x58)) writeUSHORT(0x58, 0);
+
+	writeUCHAR(0x4C, 0x0);
+	for (timeout = 10000; timeout > 0; timeout--) {
+		KeStallExecutionProcessor(1);
+		if ((readUSHORT(0x4C) & 0x2) == 0x0) break;
+	}
+
+	writeUCHAR(0x5C, 0x0);
+	for (timeout = 10000; timeout > 0; timeout--) {
+		KeStallExecutionProcessor(1);
+		if ((readUSHORT(0x5C) & 0x2) == 0x0) break;
+	}
+
+	if (readUCHAR(0x5D) & 1) writeUCHAR(0x5D, 0x1);
+}
+
+/*****************************************************************************
+ * CAdapterCommon::ProbeCodecsOnInterface
+ *****************************************************************************
+ * Probes all codecs reported by STATESTS.
+ * If none respond, performs a blind probe of all
+ * 16 codec slots on the active interface.
+ */
+STDMETHODIMP_(NTSTATUS)
+CAdapterCommon::ProbeCodecsOnInterface(IN PCSTR interfaceName)
+{
+	PAGED_CODE();
+
+	UCHAR codec_number;
+	ULONG statestsCodecCandidates = 0;
+	ULONG blindStallUs = (communication_type == HDA_PIO) ? 1000 : 500;
+
+	if (statests != 0) {
+		DOUT(DBG_SYSINFO, ("Probing codecs found in STATESTS with %s", interfaceName));
+		for (codec_number = 0; codec_number < 16; codec_number++) {
+			if (((statests >> codec_number) & 1) == 0) {
+				continue;
+			}
+			statestsCodecCandidates++;
+			TryInitializeCodecSlot(codec_number, interfaceName);
 		}
-	else if (codecCount > 0){
-		DOUT (DBG_SYSINFO, ("Initialized %d codecs", codecCount));
-		return STATUS_SUCCESS;
-    } else {        
-        DOUT (DBG_ERROR, ("Initialization of HDA Codecs failed."));
+		DOUT(DBG_SYSINFO, ("STATESTS reported %d codecs, initialized %d",
+			statestsCodecCandidates, codecCount));
+		if (codecCount > 0) {
+			DOUT(DBG_SYSINFO, ("Initialized %d codecs", codecCount));
+			return STATUS_SUCCESS;
+		}
+	} else if (!Settings.allowBlindProbe) {
+		DOUT(DBG_SYSINFO, ("STATESTS reported 0 codecs and AllowBlindProbe is 0 (%s)",
+			interfaceName));
 		return STATUS_UNSUCCESSFUL;
-    }
+	}
+
+	if (!Settings.allowBlindProbe) {
+		DOUT(DBG_SYSINFO, ("Skipping blind probe on %s (AllowBlindProbe is 0)",
+			interfaceName));
+		return STATUS_UNSUCCESSFUL;
+	}
+
+	DOUT(DBG_SYSINFO, ("Probing codecs by %s blind", interfaceName));
+	for (codec_number = 0; codec_number < 16; codec_number++) {
+		// Send codec reset command; stall for codec reset turnaround.
+		hda_send_verb(codec_number, 1, 0x7ff, 0);
+		KeStallExecutionProcessor(blindStallUs);
+		TryInitializeCodecSlot(codec_number, interfaceName);
+	}
+
+	if (codecCount > 0) {
+		DOUT(DBG_SYSINFO, ("Initialized %d codecs", codecCount));
+		return STATUS_SUCCESS;
+	}
+
+	DOUT(DBG_ERROR, ("No codecs found by blind probing on %s", interfaceName));
+	return STATUS_UNSUCCESSFUL;
 }
 
 /*****************************************************************************
@@ -1523,10 +1431,11 @@ CAdapterCommon::SetDeviceInterface(IN PUNICODE_STRING SymbolicLinkName)
  *****************************************************************************
  * Reads optional REG_DWORD count "InitVerbs" (max 255) and decimal-numbered
  * "Init0000".."Init0254" values from DriverKey\Settings and executes each
- * packed 32-bit HDA verb after normal codec initialization.
+ * packed 32-bit HDA verb before the codec parser runs.
+ * If CodecFilter >= 0, only verbs targeting that codec address are sent.
  */
 STDMETHODIMP_(void)
-CAdapterCommon::ApplyInitVerbsFromRegistry(void)
+CAdapterCommon::ApplyInitVerbsFromRegistry(IN LONG CodecFilter)
 {
 	PAGED_CODE();
 
@@ -1547,10 +1456,50 @@ CAdapterCommon::ApplyInitVerbsFromRegistry(void)
 		return;
 	}
 
-	DOUT(DBG_SYSINFO, ("ApplyInitVerbsFromRegistry: Executing %d override verb(s)", VerbCount));
+	DOUT(DBG_SYSINFO, ("ApplyInitVerbsFromRegistry: Executing pre-parser verb(s) (count=%d, filter=%d)",
+		VerbCount, CodecFilter));
 	for (i = 0; i < VerbCount; i++) {
+		if (CodecFilter >= 0 && ((Verbs[i] >> 28) & 0x0F) != (ULONG)CodecFilter) {
+			continue;
+		}
 		ULONG resp = hda_send_raw_verb(Verbs[i]);
 		DOUT(DBG_SYSINFO, ("  InitVerb[%d]: 0x%08X -> 0x%08X", i, Verbs[i], resp));
+	}
+}
+
+/*****************************************************************************
+ * CAdapterCommon::ApplyPostVerbsFromRegistry
+ *****************************************************************************
+ * Reads optional REG_DWORD count "PostVerbs" (max 255) and decimal-numbered
+ * "Post0000".."Post0254" values from DriverKey\Settings and executes each
+ * packed 32-bit HDA verb after the codec parser has run.
+ */
+STDMETHODIMP_(void)
+CAdapterCommon::ApplyPostVerbsFromRegistry(void)
+{
+	PAGED_CODE();
+
+	ULONG Verbs[256];
+	ULONG VerbCount = 0;
+	ULONG i;
+	NTSTATUS Status;
+
+	Status = Registry::ReadPostVerbs(m_pDeviceObject, Verbs, ARRAY_COUNT(Verbs), &VerbCount);
+	if (!NT_SUCCESS(Status)) {
+		if (Status != STATUS_OBJECT_NAME_NOT_FOUND) {
+			DOUT(DBG_ERROR, ("ApplyPostVerbsFromRegistry: ReadPostVerbs failed 0x%08X", Status));
+		}
+		return;
+	}
+
+	if (VerbCount == 0) {
+		return;
+	}
+
+	DOUT(DBG_SYSINFO, ("ApplyPostVerbsFromRegistry: Executing %d post-parser override verb(s)", VerbCount));
+	for (i = 0; i < VerbCount; i++) {
+		ULONG resp = hda_send_raw_verb(Verbs[i]);
+		DOUT(DBG_SYSINFO, ("  PostVerb[%d]: 0x%08X -> 0x%08X", i, Verbs[i], resp));
 	}
 }
 #pragma code_seg()

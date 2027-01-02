@@ -83,6 +83,7 @@ HDA_SETTINGS Registry::ReadSettings (IN PDEVICE_OBJECT Fdo){
 	// Helper lambda or local logic to read individual values using 'Fdo'
     settings.skipControllerReset = ReadBoolean(Fdo, L"SkipControllerReset", FALSE);
     settings.skipCodecReset      = ReadBoolean(Fdo, L"SkipCodecReset",      FALSE);
+    settings.skipCodecParser     = ReadBoolean(Fdo, L"SkipCodecParser",     FALSE);
     settings.useAltOut           = ReadBoolean(Fdo, L"UseAltOut",           FALSE);
     settings.useSPDIF            = ReadBoolean(Fdo, L"UseSPDIF",            TRUE);
     settings.useDisabledPins     = ReadBoolean(Fdo, L"UseDisabledPins",     FALSE);
@@ -214,15 +215,17 @@ Registry::WriteDword(
 }
 
 /*****************************************************************************
- * Registry::ReadInitVerbs()
+ * ReadVerbList()
  *****************************************************************************
- * Reads optional REG_DWORD count "InitVerbs" and sequential REG_DWORD values
- * "Init0000", "Init0001", ... from DriverKey\Settings.
- * Each DWORD is a packed 32-bit HDA verb command (same layout as AzCorbEntry).
+ * Helper to read an optional REG_DWORD count and sequential REG_DWORD values
+ * "<Prefix>0000", "<Prefix>0001", ... (4-character prefix) from
+ * DriverKey\Settings. Each DWORD is a packed 32-bit HDA verb command.
  */
-NTSTATUS
-Registry::ReadInitVerbs(
+static NTSTATUS
+ReadVerbList(
 	IN PDEVICE_OBJECT DeviceObject,
+	IN PCWSTR CountValueName,
+	IN PCWSTR Prefix,
 	OUT PULONG Verbs,
 	IN ULONG MaxVerbs,
 	OUT PULONG VerbCount
@@ -242,17 +245,18 @@ Registry::ReadInitVerbs(
 	}
 	*VerbCount = 0;
 
-	if (DeviceObject == NULL || Verbs == NULL || MaxVerbs == 0) {
+	if (DeviceObject == NULL || CountValueName == NULL || Prefix == NULL ||
+		Verbs == NULL || MaxVerbs == 0) {
 		return STATUS_INVALID_PARAMETER;
 	}
 
-	Status = OpenDeviceKey(&DriverKey, DeviceObject, FALSE, KEY_READ);
+	Status = Registry::OpenDeviceKey(&DriverKey, DeviceObject, FALSE, KEY_READ);
 	if (!NT_SUCCESS(Status)) goto Exit;
 
-	Status = OpenSubKey(DriverKey, L"Settings", KEY_READ, &SettingsKey, NULL);
+	Status = Registry::OpenSubKey(DriverKey, L"Settings", KEY_READ, &SettingsKey, NULL);
 	if (!NT_SUCCESS(Status)) goto Exit;
 
-	Status = ReadDword(SettingsKey, L"InitVerbs", &RequestedCount);
+	Status = Registry::ReadDword(SettingsKey, CountValueName, &RequestedCount);
 	if (!NT_SUCCESS(Status)) goto Exit;
 
 	if (RequestedCount == 0) {
@@ -269,17 +273,17 @@ Registry::ReadInitVerbs(
 		ULONG Verb = 0;
 		NTSTATUS ItemStatus;
 
-		NameBuf[0] = L'I';
-		NameBuf[1] = L'n';
-		NameBuf[2] = L'i';
-		NameBuf[3] = L't';
+		NameBuf[0] = Prefix[0];
+		NameBuf[1] = Prefix[1];
+		NameBuf[2] = Prefix[2];
+		NameBuf[3] = Prefix[3];
 		NameBuf[4] = (WCHAR)(L'0' + ((i / 1000) % 10));
 		NameBuf[5] = (WCHAR)(L'0' + ((i / 100) % 10));
 		NameBuf[6] = (WCHAR)(L'0' + ((i / 10) % 10));
 		NameBuf[7] = (WCHAR)(L'0' + (i % 10));
 		NameBuf[8] = L'\0';
 
-		ItemStatus = ReadDword(SettingsKey, NameBuf, &Verb);
+		ItemStatus = Registry::ReadDword(SettingsKey, NameBuf, &Verb);
 		if (NT_SUCCESS(ItemStatus)) {
 			Verbs[FoundCount++] = Verb;
 		}
@@ -293,6 +297,44 @@ Exit:
 	if (DriverKey)   DriverKey->Release();
 
 	return Status;
+}
+
+/*****************************************************************************
+ * Registry::ReadInitVerbs()
+ *****************************************************************************
+ * Reads optional REG_DWORD count "InitVerbs" and sequential REG_DWORD values
+ * "Init0000", "Init0001", ... from DriverKey\Settings (applied before the
+ * codec parser runs).
+ */
+NTSTATUS
+Registry::ReadInitVerbs(
+	IN PDEVICE_OBJECT DeviceObject,
+	OUT PULONG Verbs,
+	IN ULONG MaxVerbs,
+	OUT PULONG VerbCount
+)
+{
+	PAGED_CODE();
+	return ReadVerbList(DeviceObject, L"InitVerbs", L"Init", Verbs, MaxVerbs, VerbCount);
+}
+
+/*****************************************************************************
+ * Registry::ReadPostVerbs()
+ *****************************************************************************
+ * Reads optional REG_DWORD count "PostVerbs" and sequential REG_DWORD values
+ * "Post0000", "Post0001", ... from DriverKey\Settings (applied after the
+ * codec parser has run).
+ */
+NTSTATUS
+Registry::ReadPostVerbs(
+	IN PDEVICE_OBJECT DeviceObject,
+	OUT PULONG Verbs,
+	IN ULONG MaxVerbs,
+	OUT PULONG VerbCount
+)
+{
+	PAGED_CODE();
+	return ReadVerbList(DeviceObject, L"PostVerbs", L"Post", Verbs, MaxVerbs, VerbCount);
 }
 
 /*****************************************************************************

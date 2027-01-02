@@ -370,6 +370,11 @@ DECLARE_INTERFACE_(IAdapterCommon,IUnknown)
         IN      ULONG    rawVerb
     )   PURE;
 
+	STDMETHOD_(void,ApplyInitVerbsFromRegistry)
+	(   THIS_
+        IN      LONG     CodecFilter
+    )   PURE;
+
 	STDMETHOD_(void,SetDeviceInterface)
 	(   THIS_
         IN      PUNICODE_STRING SymbolicLinkName
@@ -701,6 +706,11 @@ private:
     BOOLEAN AdapterISR
     (   void
     );
+	STDMETHODIMP_(BOOLEAN) StartCorbRirb(void);
+	STDMETHODIMP_(void) StopCorbRirb(void);
+	STDMETHODIMP_(NTSTATUS) ProbeCodecsOnInterface(
+		IN PCSTR interfaceName
+	);
 	STDMETHODIMP_(NTSTATUS) TryInitializeCodecSlot(
 		IN UCHAR codec_number,
 		IN PCSTR interfaceName
@@ -831,7 +841,8 @@ public:
 
 	STDMETHODIMP_(ULONG)	hda_send_verb(ULONG codec, ULONG node, ULONG verb, ULONG command);
 	STDMETHODIMP_(ULONG)	hda_send_raw_verb(ULONG rawVerb);
-	STDMETHODIMP_(void)		ApplyInitVerbsFromRegistry(void);
+	STDMETHODIMP_(void)		ApplyInitVerbsFromRegistry(IN LONG CodecFilter = -1);
+	STDMETHODIMP_(void)		ApplyPostVerbsFromRegistry(void);
 	STDMETHODIMP_(void)		SetDeviceInterface(IN PUNICODE_STRING SymbolicLinkName);
 	static ULONG SendVerb(CAdapterCommon* pAdapter, ULONG codec, ULONG node, ULONG verb, ULONG command);
 	STDMETHODIMP_(PULONG)	get_bdl_mem(void);

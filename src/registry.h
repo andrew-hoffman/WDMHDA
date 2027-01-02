@@ -14,6 +14,7 @@ typedef struct _REG_BOOL_SETTING
 	typedef struct _HDA_SETTINGS {
 		BOOLEAN skipControllerReset;
 		BOOLEAN skipCodecReset;
+		BOOLEAN skipCodecParser;
 		BOOLEAN useAltOut;
 		BOOLEAN useSPDIF;
 		BOOLEAN useDisabledPins;
@@ -69,6 +70,12 @@ namespace Registry {
 		IN ULONG Value
 		);
     NTSTATUS ReadInitVerbs(
+		IN PDEVICE_OBJECT DeviceObject,
+		OUT PULONG Verbs,
+		IN ULONG MaxVerbs,
+		OUT PULONG VerbCount
+		);
+    NTSTATUS ReadPostVerbs(
 		IN PDEVICE_OBJECT DeviceObject,
 		OUT PULONG Verbs,
 		IN ULONG MaxVerbs,
